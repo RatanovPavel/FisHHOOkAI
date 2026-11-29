@@ -766,10 +766,6 @@ async def process_task(task_data, ws, send_status):
 
             want_voice = bool(audio_b64) or is_gift_msg or intent.get("want_voice", False)
 
-            low_u = user_text.lower()
-            if any(w in low_u for w in ["фотк", "фото", "селфи", "сним"]): intent["want_photo"] = True
-            if any(w in low_u for w in ["без одежд", "гол", "ню", "обнаж", "без купальник"]): intent["is_nsfw"] = True
-
             if intent.get("is_nsfw") and not is_prem:
                 generate_img = False
                 bot_text = f"Ой, {mem.get('user_name') or 'милый'}, такие откровенные фото и темы я открываю только с подпиской 👑 PREMIUM — нажми на кнопку в правом верхнем углу чата, и я буду твоей без границ 😉"
@@ -779,7 +775,9 @@ async def process_task(task_data, ws, send_status):
             else:
                 if is_gift_msg or intent.get("want_photo") or generate_img:
                     generate_img = True
-                    image_prompt = "happy smiling selfie holding a gift" if is_gift_msg else (image_prompt or intent.get("photo_prompt") or user_text)
+                    loc = mem.get("current_location", "")
+                    base_p = f"happy smiling selfie holding a gift{', ' + loc if loc else ''}" if is_gift_msg else (image_prompt or f"{intent.get('photo_prompt') or user_text}{', ' + loc if loc else ''}")
+                    image_prompt = base_p; mem["last_photo_prompt"] = base_p
                     if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
 
                 if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
