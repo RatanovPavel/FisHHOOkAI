@@ -606,9 +606,9 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
     try:
         scene = SCENES.get(scene_key, SCENES["nature"])
         subj = "woman" if character.get("gender") == "female" else "man"
-        action = (translate_to_english(user_prompt, subj) if has_cyrillic(user_prompt) else user_prompt).strip()[:100]
+        action = (translate_to_english(user_prompt, subj) if has_cyrillic(user_prompt) else user_prompt).strip()[:220]
         solo_tag = "solo, 1girl" if character.get("gender") == "female" else "solo, 1boy"
-        full_prompt = f"({action}:1.35), anatomically correct, natural hands, {solo_tag}, {character.get('face_desc', 'person')}, {scene['prompt_en']}"[:320]
+        full_prompt = f"({action}:1.35), anatomically correct, natural hands, {solo_tag}, {character.get('face_desc', 'person')}, {scene['prompt_en']}"[:420]
         neg = f"bad-hands-5, EasyNegative, {character.get('negative', '')}, extra hands, three hands, extra arms, three arms, mutated hands, poorly drawn hands, multiple people, two people, crowd, twins, clones, duplicate"
 
         if not nsfw and not NSFW_ENABLED: neg += ", nude, naked, nsfw"
