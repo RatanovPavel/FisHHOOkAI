@@ -632,12 +632,11 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
 # ============================================================================
 # 🎙️ ОБРАБОТКА ЗАДАЧИ
 # ============================================================================
-
-def classify_user_intent(user_text, branches=None):
+def classify_user_intent(user_text, branches=None, last_photo="", loc=""):
     default = {"want_photo": False, "want_voice": False, "is_nsfw": False, "photo_prompt": user_text, "user_name": "", "fact": "", "d_mood": 0, "d_trust": 0, "d_intimacy": 0, "d_energy": -1, "next_node": ""}
     if VOICE_MODEL is None or VOICE_TOKENIZER is None: return default
     try:
-        sys_p = f'Analyze user message. Output ONLY JSON: {{"want_photo": bool, "want_voice": bool, "is_nsfw": bool, "photo_prompt": "english SD pose/scene", "user_name": "name if introduced else empty", "fact": "short Russian fact about user if mentioned else empty", "d_mood": int(-8..5), "d_trust": int(-6..4), "d_intimacy": int(-5..4), "d_energy": int(-3..1), "next_node": "matching next id from branches else empty"}}. Branches: {json.dumps(branches or [], ensure_ascii=False)}'
+        sys_p = f'Analyze user message. If user modifies previous photo ({last_photo}), set want_photo=true and combine it with new pose. Current location: {loc}. Output ONLY JSON: {{"want_photo": bool, "want_voice": bool, "is_nsfw": bool, "photo_prompt": "english SD pose/scene", "user_name": "name if introduced else empty", "fact": "short Russian fact about user if mentioned else empty", "d_mood": int(-8..5), "d_trust": int(-6..4), "d_intimacy": int(-5..4), "d_energy": int(-3..1), "next_node": "matching next id from branches else empty"}}. Branches: {json.dumps(branches or [], ensure_ascii=False)}'
         msgs = [{"role": "system", "content": sys_p}, {"role": "user", "content": user_text}]
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
@@ -647,8 +646,6 @@ def classify_user_intent(user_text, branches=None):
         if m: default.update(json.loads(m.group(0)))
     except Exception: pass
     return default
-
-
 
 def generate_suggestions(character, user_text, bot_text):
     base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
@@ -739,7 +736,10 @@ async def process_task(task_data, ws, send_status):
 
             is_prem = mem.get("_account", {}).get("is_premium", False)
             is_gift_msg = "подарил тебе:" in user_text.lower() or "🎁" in user_text
-            intent = await asyncio.to_thread(classify_user_intent, user_text, scenario_branches)
+            if image_prompt: mem["current_location"] = image_prompt
+            elif not scenario_prompt: mem["current_location"] = ""
+            intent = await asyncio.to_thread(classify_user_intent, user_text, scenario_branches, mem.get("last_photo_prompt", ""), mem.get("current_location", ""))
+
 
             state = get_character_state(character_key)
             for sk, dk in [("mood", "d_mood"), ("trust", "d_trust"), ("intimacy", "d_intimacy"), ("energy", "d_energy")]:
