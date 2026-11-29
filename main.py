@@ -739,7 +739,7 @@ async def process_task(task_data, ws, send_status):
 
             is_prem = mem.get("_account", {}).get("is_premium", False)
             is_gift_msg = "подарил тебе:" in user_text.lower() or "🎁" in user_text
-            if image_prompt: mem["current_location"] = image_prompt
+            if image_prompt: mem["current_location"] = re.sub(r'^(young\s+)?(woman|man|girl|boy)\s+', '', image_prompt, flags=re.I)
             elif not scenario_prompt: mem["current_location"] = ""
             intent = await asyncio.to_thread(classify_user_intent, user_text, scenario_branches, mem.get("last_photo_prompt", ""), mem.get("current_location", ""))
 
