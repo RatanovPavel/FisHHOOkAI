@@ -595,7 +595,7 @@ function handleTaskResult(data) {
     );
 
     loadMemoryBadge();
-    if (data.next_node && scenarioNodes[data.next_node]) { currentNode = scenarioNodes[data.next_node]; renderQuestChoices(); }
+    if (data.next_node && scenarioNodes[data.next_node]) { currentNode = scenarioNodes[data.next_node]; if (currentNode) renderQuestChoices();}
     if (data.suggestions?.length) renderSuggestions(data.suggestions);
 
     // Автовоспроизведение аудио
