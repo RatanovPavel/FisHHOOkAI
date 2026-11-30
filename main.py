@@ -612,6 +612,7 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
         full_prompt = f"({action}:1.3), {solo_tag}, {character.get('face_desc', 'person')[:120]}, anatomically correct{scene_tail}"
         print(f"🎨 Промпт картинки: {full_prompt}")
 
+
         neg = f"bad-hands-5, EasyNegative, {character.get('negative', '')}, extra hands, three hands, extra arms, three arms, mutated hands, poorly drawn hands, multiple people, two people, crowd, twins, clones, duplicate"
 
         if not nsfw and not NSFW_ENABLED: neg += ", nude, naked, nsfw"
@@ -739,15 +740,12 @@ async def process_task(task_data, ws, send_status):
 
             is_prem = mem.get("_account", {}).get("is_premium", False)
             is_gift_msg = "подарил тебе:" in user_text.lower() or "🎁" in user_text
-
-
-            state = get_character_state(character_key)
-
             if image_prompt: mem["current_location"] = re.sub(r'^(young\s+)?(woman|man|girl|boy)\s+', '', image_prompt, flags=re.I)
             elif not scenario_prompt: mem["current_location"] = ""
             intent = await asyncio.to_thread(classify_user_intent, user_text, scenario_branches, mem.get("last_photo_prompt", ""), mem.get("current_location", ""))
 
 
+            state = get_character_state(character_key)
             for sk, dk in [("mood", "d_mood"), ("trust", "d_trust"), ("intimacy", "d_intimacy"), ("energy", "d_energy")]:
                 state[sk] = max(-100 if sk == "mood" else 0, min(100, state.get(sk, 50) + max(-25, min(20, int(intent.get(dk, 0))))))
             CHARACTER_STATES[character_key] = mem["state"] = state
