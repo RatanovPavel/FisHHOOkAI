@@ -681,7 +681,7 @@ def generate_reply_and_suggestions(chat_history, user_name=""):
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
         with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72 + attempt * 0.1, do_sample=True, top_p=0.9, repetition_penalty=1.18)
-        raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[inp.input_ids.shape:], skip_special_tokens=True)
+        raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
         m = re.search(r'\{.*\}', raw, re.S)
         if m:
             try:
