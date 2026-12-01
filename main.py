@@ -798,8 +798,11 @@ async def process_task(task_data, ws, send_status):
             if quest_lock_reason: system_prompt += f" ВАЖНО: Собеседник пытается перейти дальше по сюжету, но ему НЕ ХВАТАЕТ показателей ({quest_lock_reason}). Мягко, но твёрдо откажи ему в рамках роли и объясни причину (например, что вы ещё недостаточно доверяете друг другу, мало знакомы или ты сильно устала и хочешь кофе)."
             if quest_lock_reason: intent["next_node"] = ""
             if intent.get("next_node"):
-                generate_img = True
-                if not image_prompt: image_prompt = intent.get("photo_prompt") or user_text
+                matched_b = next((b for b in scenario_branches if b.get("next") == intent["next_node"]), {})
+                node_img = matched_b.get("img", "")
+                if node_img and re.sub(r'^(young\s+)?(woman|man|girl|boy)\s+', '', node_img, flags=re.I) != mem.get("current_location"):
+                    generate_img = True; image_prompt = node_img; mem["current_location"] = re.sub(r'^(young\s+)?(woman|man|girl|boy)\s+', '', node_img, flags=re.I)
+
 
             want_voice = bool(audio_b64) or is_gift_msg or intent.get("want_voice", False)
 
