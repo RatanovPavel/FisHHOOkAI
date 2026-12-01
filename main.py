@@ -839,7 +839,8 @@ async def process_task(task_data, ws, send_status):
                     generate_img = True
                     loc = mem.get("current_location", "")
                     g_tag = "holding a cup of hot coffee" if "кофе" in user_text.lower() else ("holding a lush bouquet of fresh flowers" if "цвет" in user_text.lower() else ("holding a bottle of red wine and glass" if "вин" in user_text.lower() else "wearing a sparkling diamond necklace"))
-                    base_p = f"happy smiling woman {g_tag}{', ' + loc if loc else ''}" if is_gift_msg else (image_prompt or f"{intent.get('photo_prompt') or user_text}{', ' + loc if loc else ''}")
+                    raw_p = image_prompt or intent.get('photo_prompt') or user_text
+                    base_p = f"happy smiling woman {g_tag}{', ' + loc if loc else ''}" if is_gift_msg else (raw_p if (not loc or loc[:25] in raw_p) else f"{raw_p}, {loc}")
                     image_prompt = base_p; mem["last_photo_prompt"] = base_p
                     if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
 
