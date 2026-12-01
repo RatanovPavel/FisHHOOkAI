@@ -689,7 +689,7 @@ def generate_reply_and_suggestions(chat_history, user_name=""):
         try:
             d = json.loads(m.group(0))
             rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', str(d.get("reply", ""))).strip()
-            sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:45]}" for s in d.get("suggestions", []) if len(str(s).strip()) > 2][:2]
+            sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:65]}" for s in d.get("suggestions", []) if len(str(s).strip()) > 2][:2]
             if rep: return rep, (sugs if sugs else fallback[:2]) + base
         except Exception: pass
     rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', raw.replace('{"reply": "', '').split('"suggestions"')[0].rstrip('", \n')).strip()
