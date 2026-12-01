@@ -675,7 +675,11 @@ def generate_reply_and_suggestions(chat_history, user_name=""):
     fallback = (["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base)
     if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
     msgs = [m.copy() for m in chat_history]
-    msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста: {"reply": "твой живой ответ от первого лица (1-3 законченных предложения, НИКОГДА не пиши своё имя и двоеточие в начале)", "suggestions": ["короткий ответ 1 от лица мужчины (3-5 слов)", "короткий ответ 2 от лица мужчины (3-5 слов)"]}.'
+    msgs[0]["content"] += (
+        ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста: {"reply": "твой живой ответ от первого лица (1-3 законченных предложения, НИКОГДА не пиши своё имя и двоеточие в начале)", '
+        '"suggestions": ["короткий ответ пользователя (2-5 слов, в 1-м лице без привязки к полу, например: Расскажи подробнее, А что тебе нравится?)", "второй вариант ответа пользователя (2-5 слов, без привязки к полу)"]}.'
+    )
+
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
     with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.15)
