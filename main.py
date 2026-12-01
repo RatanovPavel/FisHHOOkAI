@@ -750,6 +750,8 @@ async def process_task(task_data, ws, send_status):
     
     # ШАГ 2: Генерация ответа (LLM)
     bot_text = ""
+    suggestions = []
+
     try:
         if VOICE_MODEL is None or VOICE_TOKENIZER is None:
             bot_text = "Мой LLM-модуль не был загружен."
