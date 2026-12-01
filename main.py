@@ -816,54 +816,8 @@ async def process_task(task_data, ws, send_status):
             else: chat_history.insert(0, {"role": "system", "content": system_prompt})
             chat_history.append({"role": "user", "content": user_text})
             if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
+
             bot_text, suggestions = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""))
-
-
-            
-            prompt = VOICE_TOKENIZER.apply_chat_template(
-                chat_history, tokenize=False, add_generation_prompt=True
-            )
-            inputs = VOICE_TOKENIZER(prompt, return_tensors="pt").to("cuda")
-            
-            outputs = await asyncio.to_thread(
-                lambda: VOICE_MODEL.generate(
-                    **inputs, max_new_tokens=260, temperature=0.72,
-                    do_sample=True, top_p=0.9, repetition_penalty=1.12
-                )
-            )
-            
-            full_output = VOICE_TOKENIZER.decode(outputs[0], skip_special_tokens=True)
-            bot_text = full_output.replace(prompt, "").strip()
-            
-            if "assistant" in bot_text:
-                bot_text = bot_text.split("assistant")[-1].strip()
-            
-            # Очистка от артефактов
-            bot_text = re.sub(r'[一-鿿㐀-䶿぀-ゟ゠-ヿ가-힯！？，。、；：「」『』（）]+', '', bot_text)
-            bot_text = re.sub(r'!\[.*?\]\(.*?\)|\[.*?\]', '', bot_text)
-            bot_text = re.sub(r'\([a-zA-Z0-9_\s]+\)', '', bot_text)
-            bot_text = re.sub(r'[a-zA-Z_]{2,}', '', bot_text)
-            bot_text = re.sub(r'💬.*$', '', bot_text).replace('：', ':')
-            bot_text = re.sub(r'\s+', ' ', bot_text).strip()
-            
-            if len(bot_text) < 5:
-                with torch.no_grad():
-                    outputs = VOICE_MODEL.generate(
-                        **inputs, max_new_tokens=260, temperature=0.7,
-                        do_sample=True, top_p=0.85, repetition_penalty=1.2
-                    )
-                full_output = VOICE_TOKENIZER.decode(outputs[0], skip_special_tokens=True)
-                bot_text = full_output.replace(prompt, "").strip()
-                if "assistant" in bot_text:
-                    bot_text = bot_text.split("assistant")[-1].strip()
-                bot_text = re.sub(r'[一-鿿㐀-䶿぀-ゟ゠-ヿ가-힯！？，。、；：「」『』（）]+', '', bot_text)
-                bot_text = re.sub(r'!\[.*?\]\(.*?\)|\[.*?\]', '', bot_text)
-                bot_text = re.sub(r'\([a-zA-Z0-9_\s]+\)', '', bot_text)
-                bot_text = re.sub(r'[a-zA-Z_]{2,}', '', bot_text)
-                bot_text = re.sub(r'💬.*$', '', bot_text).replace('：', ':')
-                bot_text = re.sub(r'\s+', ' ', bot_text).strip()
-            
-            print(f"🤖 {character['name']}: {bot_text}")
             
             chat_history.append({"role": "assistant", "content": bot_text})
             mem["history"] = chat_history
