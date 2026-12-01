@@ -665,6 +665,28 @@ def generate_suggestions(character, user_text, bot_text):
         return (lines if lines else ["💬 А что тебе ещё нравится?"]) + base
     except Exception: return ["💬 Расскажи подробнее", "💬 А что ты любишь?"] + base
 
+def generate_reply_and_suggestions(chat_history, user_name=""):
+    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
+    fallback = (["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base)
+    if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
+    msgs = [m.copy() for m in chat_history]
+    msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста: {"reply": "твой живой ответ от первого лица (1-3 законченных предложения, НИКОГДА не пиши своё имя и двоеточие в начале)", "suggestions": ["короткий ответ 1 от лица мужчины (3-5 слов)", "короткий ответ 2 от лица мужчины (3-5 слов)"]}.'
+    p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
+    inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
+    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.15)
+    raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
+    m = re.search(r'\{.*\}', raw, re.S)
+    if m:
+        try:
+            d = json.loads(m.group(0))
+            rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', str(d.get("reply", ""))).strip()
+            sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:45]}" for s in d.get("suggestions", []) if len(str(s).strip()) > 2][:2]
+            if rep: return rep, (sugs if sugs else fallback[:2]) + base
+        except Exception: pass
+    rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', raw.replace('{"reply": "', '').split('"suggestions"')[0].rstrip('", \n')).strip()
+    if rep and rep[-1] not in '.!?': rep = re.sub(r'[^.!?]+$', '', rep).strip() or rep + '.'
+    return rep, fallback
+
 
 async def process_task(task_data, ws, send_status):
     """Обрабатывает задачу от браузера"""
@@ -788,15 +810,12 @@ async def process_task(task_data, ws, send_status):
                 if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
 
 
-            if chat_history and chat_history[0]["role"] == "system":
-                chat_history[0]["content"] = system_prompt
-            else:
-                chat_history.insert(0, {"role": "system", "content": system_prompt})
-            
+            if chat_history and chat_history[0]["role"] == "system": chat_history[0]["content"] = system_prompt
+            else: chat_history.insert(0, {"role": "system", "content": system_prompt})
             chat_history.append({"role": "user", "content": user_text})
-            
-            if len(chat_history) > 17:
-                chat_history = [chat_history[0]] + chat_history[-16:]
+            if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
+            bot_text, suggestions = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""))
+
 
             
             prompt = VOICE_TOKENIZER.apply_chat_template(
