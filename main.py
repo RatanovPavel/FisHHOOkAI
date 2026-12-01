@@ -974,7 +974,8 @@ async def process_task(task_data, ws, send_status):
     # ШАГ 5: Отправка результатов через WebSocket
     # Вместо загрузки на сервер, отправляем файлы через WebSocket
     
-    suggestions = await asyncio.to_thread(generate_suggestions, character, user_text, bot_text)
+    if not suggestions: suggestions = ["💬 Расскажи подробнее", "💬 Как твоё настроение?", "📸 Пришли фоточку", "🎤 Ответь голосом"]
+
     result = {
         "type": "task_result",
         "task_id": task_id,
