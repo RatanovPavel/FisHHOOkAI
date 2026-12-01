@@ -672,6 +672,27 @@ def generate_suggestions(character, user_text, bot_text):
 
 def generate_reply_and_suggestions(chat_history, user_name=""):
     base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
+    fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
+    if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
+    for attempt in range(3):
+        msgs = [m.copy() for m in chat_history]
+        # Добавьте инструкцию по строгому формату JSON и кириллице (см. полную версию в коде)
+        p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
+        inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
+        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72 + attempt * 0.1, do_sample=True, top_p=0.9, repetition_penalty=1.18)
+        raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[inp.input_ids.shape:], skip_special_tokens=True)
+        m = re.search(r'\{.*\}', raw, re.S)
+        if m:
+            try:
+                d = json.loads(m.group(0))
+                rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', str(d.get("reply", ""))).strip()
+                sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:65]}" for s in d.get("suggestions", []) if len(str(s).strip()) > 2][:2]
+                if rep and len(sugs) == 2 and not re.search(r'[一-鿿㐀-䶿]', rep + "".join(sugs)): return rep, sugs + base
+            except Exception: pass
+    return "Расскажи, что у тебя сейчас на душе?", fallback
+
+def generate_reply_and_suggestions_old(chat_history, user_name=""):
+    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
     fallback = (["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base)
     if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
     msgs = [m.copy() for m in chat_history]
