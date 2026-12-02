@@ -883,6 +883,7 @@ async function sendMessage(forceImg = false) {
             scene: currentNode?.scene || 'nature', scenario_prompt: currentNode?.prompt || '', scenario_branches: (currentNode?.branches || []).map(b => ({ ...b, img: scenarioNodes[b.next]?.img || '' })),
             generate_image: !!forceImg, image_prompt: forceImg ? (currentNode?.img || '') : '',
             quest_lock_reason: questLockReason,
+            scenario_node_id: currentNode?.id || '',
         }
     }));
     questLockReason = '';
