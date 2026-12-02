@@ -1013,7 +1013,7 @@ async def process_task(task_data, ws, send_status):
             print(f"✅ Изображение подготовлено для отправки ({len(image_data)} байт)")
         except Exception as e:
             print(f"❌ Ошибка чтения изображения: {e}")
-            
+
     if cached_img_url and not result["image_url"]: result["image_url"] = cached_img_url
     # Отправляем результат через WebSocket
     try:
@@ -1145,6 +1145,22 @@ async def worker_loop():
 # ============================================================================
 # 🏁 ЗАПУСК
 # ============================================================================
+async def precache_all_scenarios():
+    base = get_http_base_url()
+    chars = requests.get(f"{base}/api/studio/fishhook/characters", timeout=10).json().get("characters", {})
+    scenarios = requests.get(f"{base}/api/memory/scenarios", timeout=10).json().get("scenarios", [])
+    for ck in chars:
+        for sc in scenarios:
+            for nid, node in sc.get("nodes", {}).items():
+                if not node.get("img"): continue
+                if requests.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=5).status_code == 200: continue
+                if ck not in CHARACTERS and download_one_character(ck): load_one_character(ck)
+                out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
+                print(f"🎬 Прогрев кэша: {ck} -> {nid}")
+                if await asyncio.to_thread(generate_photorealistic_image, node["img"], ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw")):
+                    b64 = base64.b64encode(open(out, "rb").read()).decode("utf-8")
+                    requests.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": b64}, timeout=10)
+    print("✅ Кэш всех сценариев для всех персонажей полностью прогрет!")
 
 if __name__ == "__main__":
     try:
