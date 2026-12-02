@@ -752,6 +752,9 @@ async def process_task(task_data, ws, send_status):
     scenario_prompt = data.get("scenario_prompt", "")
     scenario_branches = data.get("scenario_branches", [])
     quest_lock_reason = data.get("quest_lock_reason", "")
+    scenario_node_id = data.get("scenario_node_id", "")
+    cached_img_url = f"/characters/{character_key}/scenarios/{scenario_node_id}.jpg" if (generate_img and scenario_node_id and requests.head(f"{get_http_base_url()}/characters/{character_key}/scenarios/{scenario_node_id}.jpg", timeout=5).status_code == 200) else ""
+    if cached_img_url: generate_img = False
     nsfw = data.get("nsfw", False)
     print(f"🔍 Пришедшие данные от сайта: { {k: (v[:30] + '...' if isinstance(v, str) and len(v) > 30 else v) for k, v in data.items()} }")
     print(f"\n📨 [TASK {task_id}] Персонаж: {character['name']}, Сцена: {scene_key}")
