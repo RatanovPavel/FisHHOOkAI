@@ -1007,10 +1007,14 @@ async def process_task(task_data, ws, send_status):
             image_b64 = base64.b64encode(image_data).decode('utf-8')
             
             result["image_url"] = f"data:image/jpeg;base64,{image_b64}"
+            if scenario_node_id and not is_gift_msg and not intent.get("want_photo"):
+                requests.post(f"{get_http_base_url()}/api/studio/fishhook/scenario-cache/{character_key}/{scenario_node_id}", json={"image_base64": image_b64}, timeout=10)
+
             print(f"✅ Изображение подготовлено для отправки ({len(image_data)} байт)")
         except Exception as e:
             print(f"❌ Ошибка чтения изображения: {e}")
-    
+            
+    if cached_img_url and not result["image_url"]: result["image_url"] = cached_img_url
     # Отправляем результат через WebSocket
     try:
         await ws.send(json.dumps(result))
