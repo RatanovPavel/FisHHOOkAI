@@ -747,7 +747,8 @@ function nextScenarios() { scenarioOffset = (scenarioOffset + 1) % allScenarios.
 
 function startScenario(entryKey) {
     if (!isPremiumUser) return alert('🎭 Ролевые сценарии доступны с подпиской 👑 PREMIUM (кнопка в правом верхнем углу чата).');
-    activeScenario = allScenarios.find(x => x.entry === entryKey) || null; currentNode = scenarioNodes[entryKey] || null; renderScenarios();
+    activeScenario = allScenarios.find(x => x.entry === entryKey) || null; currentNode = scenarioNodes[entryKey] || null; if (currentNode) currentNode.id = entryKey; renderScenarios();
+
     const qp = document.getElementById('questPanel'), qa = document.getElementById('questActions');
     if (qp && qa) { qp.classList.remove('hidden'); document.getElementById('scenariosBar')?.classList.add('hidden'); document.getElementById('scenariosLabel')?.classList.add('hidden'); qa.innerHTML = '<span class="text-xs text-slate-400 italic">⏳ Ждём реакцию собеседника...</span>'; }
     if (activeScenario && ws && ws.readyState === WebSocket.OPEN) { document.getElementById('messageInput').value = `🎭 Начинаем сценарий: ${activeScenario.title}`; sendMessage(true); }
