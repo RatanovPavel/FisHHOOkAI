@@ -218,3 +218,14 @@ async def get_character_info(character_key: str):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка загрузки персонажа: {e}")
+
+
+@static_router.get("/characters/{character_key}/scenarios/{filename}")
+async def get_scenario_cache_file(character_key: str, filename: str):
+    p = f"./characters/{os.path.basename(character_key)}/scenarios/{os.path.basename(filename)}"
+    return FileResponse(p, media_type="image/jpeg") if os.path.exists(p) else JSONResponse(status_code=404, content={"detail": "not cached"})
+
+@router.post("/fishhook/scenario-cache/{character_key}/{node_id}")
+async def save_scenario_cache_file(character_key: str, node_id: str, request: Request):
+    d = f"./characters/{os.path.basename(character_key)}/scenarios"; os.makedirs(d, exist_ok=True); body = await request.json()
+    import base64; open(f"{d}/{os.path.basename(node_id)}.jpg", "wb").write(base64.b64decode(body["image_base64"].split(",")[-1])); return {"status": "ok"}
