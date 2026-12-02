@@ -957,8 +957,8 @@ async function sendVoiceMessage(audioBlob) {
                 audio_base64: audioBase64,
                 text_message: '',
                 scene: currentNode?.scene || 'nature', scenario_prompt: currentNode?.prompt || '', scenario_branches: (currentNode?.branches || []).map(b => ({ ...b, img: scenarioNodes[b.next]?.img || '' })),
-                generate_image: false, image_prompt: '', nsfw: false
-
+                generate_image: false, image_prompt: '', nsfw: false,
+                scenario_node_id: currentNode?.id || '',
             }
         }));
     };
