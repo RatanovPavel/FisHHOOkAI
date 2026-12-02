@@ -1050,6 +1050,8 @@ async def worker_loop():
     
     ws_url = f"{SERVER_URL}/ws/worker/{USER_ID}"
     
+    await precache_all_scenarios()
+    
     # Цикл переподключения
     while True:
         try:
