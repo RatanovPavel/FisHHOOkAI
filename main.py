@@ -1148,23 +1148,22 @@ async def worker_loop():
 # 🏁 ЗАПУСК
 # ============================================================================
 async def precache_all_scenarios():
-    base = get_http_base_url(); ensure_dir(UPLOADS_DIR)
-    chars = requests.get(f"{base}/api/studio/fishhook/characters", timeout=20).json().get("characters", {})
-    scenarios = requests.get(f"{base}/api/memory/scenarios", timeout=20).json().get("scenarios", [])
+    base = get_http_base_url(); ensure_dir(UPLOADS_DIR); sess = requests.Session()
+    chars = sess.get(f"{base}/api/studio/fishhook/characters", timeout=20).json().get("characters", {})
+    scenarios = sess.get(f"{base}/api/memory/scenarios", timeout=20).json().get("scenarios", [])
     for ck in chars:
         for sc in scenarios:
             for nid, node in sc.get("nodes", {}).items():
                 try:
-                    if not node.get("img") or requests.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=15).status_code == 200: continue
+                    if not node.get("img") or sess.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=15).status_code == 200: continue
                     if ck not in CHARACTERS and download_one_character(ck): load_one_character(ck)
                     out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
                     print(f"🎬 Прогрев кэша: {ck} -> {nid}")
                     if await asyncio.to_thread(generate_photorealistic_image, node["img"] + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw")):
-                        requests.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": base64.b64encode(open(out, "rb").read()).decode("utf-8")}, timeout=25)
+                        sess.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": base64.b64encode(open(out, "rb").read()).decode("utf-8")}, timeout=25)
                 except Exception as e:
                     print(f"⚠ Пропуск {ck}/{nid}: {e}"); continue
     print("✅ Кэш всех сценариев для всех персонажей прогрет!")
-
 
 
 if __name__ == "__main__":
