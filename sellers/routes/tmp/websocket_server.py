@@ -267,17 +267,16 @@ async def browser_websocket(websocket: WebSocket, user_id: str, token: str):
                 task_owner[task_id] = user_id
                 td = dict(data.get("task_data", {})); td["user_id"] = user_id
                 await w_ws.send_json({"type": "task", "task_id": task_id, "task_data": td})
-                    
-                    # Подтверждаем браузеру
-                    await websocket.send_json({
-                        "type": "task_accepted",
-                        "task_id": task_id,
-                        "message": "Задача отправлена воркеру"
-                    })
-                    
-                    print(f"✅ [BROWSER {user_id}] Задача {task_id} переслана воркеру")
-                    
-            
+
+                # Подтверждаем браузеру
+                await websocket.send_json({
+                    "type": "task_accepted",
+                    "task_id": task_id,
+                    "message": "Задача отправлена воркеру"
+                })
+
+                print(f"✅ [BROWSER {user_id}] Задача {task_id} переслана воркеру")
+       
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong", "timestamp": time.time()})
             
