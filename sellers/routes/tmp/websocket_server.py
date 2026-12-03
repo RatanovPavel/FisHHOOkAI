@@ -148,8 +148,10 @@ async def worker_websocket(websocket: WebSocket, user_id: str, token: str):
                 print(f"📨 [WORKER {user_id}] Получен результат задачи")
                 
                 # Пересылаем результат в браузер пользователя
-                if user_id in browser_connections:
-                    browser_ws = browser_connections[user_id]
+                tu = task_owner.pop(data.get("task_id"), user_id)
+                if tu in browser_connections:
+                    browser_ws = browser_connections[tu]
+
                     try:
                         await browser_ws.send_json({
                             "type": "task_result",
@@ -275,12 +277,6 @@ async def browser_websocket(websocket: WebSocket, user_id: str, token: str):
                     
                     print(f"✅ [BROWSER {user_id}] Задача {task_id} переслана воркеру")
                     
-                except Exception as e:
-                    print(f"❌ [BROWSER {user_id}] Ошибка пересылки: {e}")
-                    await websocket.send_json({
-                        "type": "error",
-                        "message": f"Ошибка отправки задачи: {str(e)}"
-                    })
             
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong", "timestamp": time.time()})
