@@ -753,7 +753,7 @@ async def process_task(task_data, ws, send_status):
     scenario_branches = data.get("scenario_branches", [])
     quest_lock_reason = data.get("quest_lock_reason", "")
     scenario_node_id = data.get("scenario_node_id", "")
-    cached_img_url = f"/characters/{character_key}/scenarios/{scenario_node_id}.jpg" if (generate_img and scenario_node_id and requests.head(f"{get_http_base_url()}/characters/{character_key}/scenarios/{scenario_node_id}.jpg", timeout=5).status_code == 200) else ""
+    cached_img_url = f"/characters/{character_key}/scenarios/{scenario_node_id}.jpg" if (generate_img and scenario_node_id and requests.get(f"{get_http_base_url()}/characters/{character_key}/scenarios/{scenario_node_id}.jpg", timeout=5).status_code == 200) else ""
     if cached_img_url: generate_img = False
     nsfw = data.get("nsfw", False)
     print(f"🔍 Пришедшие данные от сайта: { {k: (v[:30] + '...' if isinstance(v, str) and len(v) > 30 else v) for k, v in data.items()} }")
@@ -1154,7 +1154,7 @@ async def precache_all_scenarios():
     for ck in chars:
         for sc in scenarios:
             for nid, node in sc.get("nodes", {}).items():
-                if not node.get("img") or requests.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=5).status_code == 200: continue
+                if not node.get("img") or requests.get(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=5).status_code == 200: continue
                 if ck not in CHARACTERS and download_one_character(ck): load_one_character(ck)
                 out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
                 print(f"🎬 Прогрев кэша: {ck} -> {nid}")
