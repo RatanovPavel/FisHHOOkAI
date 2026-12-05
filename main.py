@@ -78,14 +78,17 @@ def install_dependencies():
 
     try:
         import llama_cpp
-        print("✅ llama-cpp-python уже установлен")
+        if not llama_cpp.llama_supports_gpu_offload():
+            raise ImportError("No CUDA")
+        print("✅ llama-cpp-python (CUDA) уже установлен")
     except ImportError:
         print("📦 Устанавливаю llama-cpp-python (CUDA)...")
         subprocess.check_call([
             sys.executable, "-m", "pip", "install", "-q",
-            "llama-cpp-python",
-            "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cu121"
+            "--force-reinstall", "--no-cache-dir", "llama-cpp-python",
+            "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cu124"
         ])
+
 
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "torchao"], capture_output=True, text=True)
 
