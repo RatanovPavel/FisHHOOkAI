@@ -527,8 +527,9 @@ def init_models():
     try:
         model_id = "Moraliane/SAINEMO-reMIX"
         VOICE_TOKENIZER = AutoTokenizer.from_pretrained(model_id)
-        q_cfg = BitsAndBytesConfig(load_in_8bit=True)
+        q_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16, bnb_4bit_quant_type="nf4")
         VOICE_MODEL = AutoModelForCausalLM.from_pretrained(model_id, device_map="auto", quantization_config=q_cfg)
+
 
         print("✅ Moraliane/SAINEMO-reMIX (8-bit) загружен в VRAM!")
     except Exception as e:
