@@ -1002,7 +1002,14 @@ async def process_task(task_data, ws, send_status):
         "audio_url": None,
         "image_url": None,
         "suggestions": suggestions,
-        "next_node": intent.get("next_node", "")
+        "next_node": intent.get("next_node", ""),
+        "debug_info": {
+            "model": "SAINEMO-reMIX (Local GPU)",
+            "system_prompt": system_prompt,
+            "history_len": len(chat_history),
+            "raw_llm": bot_text,
+            "image_prompt": image_prompt if generate_img else ""
+        },
     }
     
     # Отправляем аудио (сжимаем WAV -> MP3 для быстрой доставки)
