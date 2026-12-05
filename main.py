@@ -801,6 +801,22 @@ def generate_reply_and_suggestions(chat_history, user_name=""):
     base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
     fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
     if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
+    msgs = [m.copy() for m in chat_history]
+    msgs[0]["content"] += ' Пиши живо, чувственно, описывай действия в звёздочках *вот так*. В самом конце ответа напиши символ ||| и 2 коротких варианта ответа собеседника через ; (пример: ||| Расскажи подробнее; А что тебе нравится?).'
+    p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+    inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
+    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=380, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
+    raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True).strip()
+    parts = raw.split("|||")
+    rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', parts[0]).strip()
+    sugs = [f"💬 {s.strip()[:65]}" for s in parts[1].split(";") if len(s.strip()) > 2][:2] if len(parts) > 1 else []
+    return (rep or "Расскажи, как проходит твой день? 😉"), (sugs if len(sugs) == 2 else fallback[:2]) + base
+
+
+def generate_reply_and_suggestions_old2(chat_history, user_name=""):
+    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
+    fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
+    if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
     for attempt in range(3):
         msgs = [m.copy() for m in chat_history]
         #msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста и иероглифов (ТОЛЬКО кириллицей): {"reply": "твой живой ответ от первого лица (1-3 законченных предложения)", "suggestions": ["короткий ответ пользователя (2-5 слов)", "второй вариант ответа пользователя (2-5 слов)"]}.'
