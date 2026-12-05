@@ -2,7 +2,7 @@ import os, json, re, time, base64, asyncio, requests, websockets
 
 WS_URL = os.getenv("WS_URL", "ws://localhost:8000/ws/worker/SYSTEM_WORKER")
 API_BASE = os.getenv("API_BASE", "http://localhost:8000")
-LLM_URL = os.getenv("LLM_URL", "https://vsegpt.ru")
+LLM_URL = os.getenv("LLM_URL", "https://api.vsegpt.ru/v1/chat/completions")
 LLM_KEY = os.getenv("LLM_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "OMF-Gemma3-27B-abliterated")
 
@@ -44,8 +44,6 @@ async def make_voice_b64(text, gender="female"):
         os.remove(out)
         return f"data:audio/mp3;base64,{b64}"
     except Exception: return None
-
-async def handle_task(task, ws):
 
 async def handle_task(task, ws):
     tid, d = task.get("task_id"), task.get("task_data", {})
