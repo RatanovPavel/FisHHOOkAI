@@ -626,7 +626,7 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
         action = (translate_to_english(user_prompt, subj) if has_cyrillic(user_prompt) else user_prompt).strip()[:220]
         solo_tag = "solo, 1girl" if character.get("gender") == "female" else "solo, 1boy"
         scene_tail = "" if "," in user_prompt else f", {scene['prompt_en']}"
-        full_prompt = f"({action}:1.3), {solo_tag}, {character.get('face_desc', 'person')[:120]}, anatomically correct{scene_tail}"
+        full_prompt = f"({action[:110]}:1.3), {solo_tag}, {character.get('face_desc', 'person')[:65]}, anatomically correct{scene_tail}"
         print(f"🎨 Промпт картинки: {full_prompt}")
 
 
