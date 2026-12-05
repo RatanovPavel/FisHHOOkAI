@@ -495,7 +495,7 @@ def init_models():
         print("⛔ Без GPU дальнейшая работа невозможна.")
         return False
 
-'''
+    '''
     # Qwen-7B
     print("\n⏳ Загрузка Qwen2.5-7B-Instruct (4-bit)...")
     try:
@@ -523,7 +523,7 @@ def init_models():
         print(f"❌ Ошибка загрузки Qwen: {e}")
         VOICE_MODEL = None
         VOICE_TOKENIZER = None
-'''
+    '''
     print("\n⏳ Загрузка Moraliane/SAINEMO-reMIX (4-bit)...")
     try:
         model_id = "Moraliane/SAINEMO-reMIX"
