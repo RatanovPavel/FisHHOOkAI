@@ -53,8 +53,8 @@ def install_dependencies():
     packages = {
         "transformers":             "transformers",
         "accelerate":               "accelerate",
-        "bitsandbytes":             "bitsandbytes",
-        "optimum":                  "optimum",
+        #"bitsandbytes":             "bitsandbytes",
+        #"optimum":                  "optimum",
         "coqui-tts":                "TTS",
         "diffusers":                "diffusers",
         "openai-whisper":           "whisper",
@@ -64,7 +64,8 @@ def install_dependencies():
         "websockets":               "websockets",
         "insightface":              "insightface",
         "onnxruntime-gpu":          "onnxruntime",
-        "opencv-python-headless":   "cv2"
+        "opencv-python-headless":   "cv2",
+        "huggingface-hub": "huggingface_hub",
     }
     
     for pip_name, import_name in packages.items():
@@ -74,6 +75,17 @@ def install_dependencies():
         except ImportError:
             print(f"📦 Устанавливаю {pip_name}...")
             subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", pip_name])
+
+    try:
+        import llama_cpp
+        print("✅ llama-cpp-python уже установлен")
+    except ImportError:
+        print("📦 Устанавливаю llama-cpp-python (CUDA)...")
+        subprocess.check_call([
+            sys.executable, "-m", "pip", "install", "-q",
+            "llama-cpp-python",
+            "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cu121"
+        ])
 
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "torchao"], capture_output=True, text=True)
 
@@ -243,11 +255,16 @@ def translate_to_english(russian_text, subject="woman"):
     
     try:
         msgs = [{"role": "system", "content": f"Convert Russian action prompt for a {subject} into detailed English Stable Diffusion tags (10-18 words) describing exact body pose, hands, and objects. Always use '{subject}', never use opposite gender. Output ONLY English tags."}, {"role": "user", "content": russian_text}]
+
+        res = VOICE_MODEL.create_chat_completion(messages=msgs, max_tokens=40, temperature=0.1)
+        translation = res["choices"][0]["message"]["content"].strip()
+        '''
         prompt = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inputs = VOICE_TOKENIZER(prompt, return_tensors="pt").to("cuda")
         with torch.no_grad(): outputs = VOICE_MODEL.generate(**inputs, max_new_tokens=30, do_sample=False)
 
         translation = VOICE_TOKENIZER.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
+        '''
         translation = re.sub(r'^["\']|["\']$', '', translation).split('\n')[0].strip()
         print(f"🌐 Перевод: {translation}")
         return translation or russian_text
@@ -493,6 +510,7 @@ def init_models():
         print("⛔ Без GPU дальнейшая работа невозможна.")
         return False
 
+'''
     # Qwen-7B
     print("\n⏳ Загрузка Qwen2.5-7B-Instruct (4-bit)...")
     try:
@@ -518,6 +536,27 @@ def init_models():
         print("✅ Qwen-7B (4-bit) загружен в VRAM!")
     except Exception as e:
         print(f"❌ Ошибка загрузки Qwen: {e}")
+        VOICE_MODEL = None
+        VOICE_TOKENIZER = None
+'''
+
+    # SAINEMO-reMIX (12B GGUF)
+    print("\n⏳ Загрузка SAINEMO-reMIX (Q4_K_M)...")
+    try:
+        gguf_path = hf_hub_download(
+            repo_id="mradermacher/SAINEMO-reMIX-GGUF",
+            filename="SAINEMO-reMIX.Q4_K_M.gguf"
+        )
+        VOICE_MODEL = Llama(
+            model_path=gguf_path,
+            n_gpu_layers=-1,
+            n_ctx=8192,
+            verbose=False
+        )
+        VOICE_TOKENIZER = "llama_cpp"
+        print("✅ SAINEMO-reMIX (GGUF) загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки SAINEMO-reMIX: {e}")
         VOICE_MODEL = None
         VOICE_TOKENIZER = None
 
@@ -650,10 +689,15 @@ def classify_user_intent(user_text, branches=None, last_photo="", loc=""):
         )
 
         msgs = [{"role": "system", "content": sys_p}, {"role": "user", "content": user_text}]
+        '''
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
         with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=160, do_sample=False)
         raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
+        '''
+        res = VOICE_MODEL.create_chat_completion(messages=msgs, max_tokens=160, temperature=0.1, response_format={"type": "json_object"})
+        raw = res["choices"][0]["message"]["content"]
+
         m = re.search(r'\{.*?\}', raw, re.S)
         if m: default.update(json.loads(m.group(0)))
     except Exception: pass
@@ -682,11 +726,16 @@ def generate_reply_and_suggestions(chat_history, user_name=""):
         #msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста и иероглифов (ТОЛЬКО кириллицей): {"reply": "твой живой ответ от первого лица (1-3 законченных предложения)", "suggestions": ["короткий ответ пользователя (2-5 слов)", "второй вариант ответа пользователя (2-5 слов)"]}.'
         #msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста и иероглифов (ТОЛЬКО кириллицей): {"reply": "твой живой ответ от первого лица (1-3 законченных предложения)", "suggestions": ["развёрнутый ответ пользователя (5-9 слов, с вопросом или встречным предложением, НЕ повторяй слова из прошлой реплики)", "второй по смыслу другой развёрнутый ответ пользователя (5-9 слов, развивающий тему или флирт)"]}.'
         msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО JSON без лишнего текста: {"reply": "твой ответ (1-3 предложения)", "suggestions": ["фраза 1 от лица собеседника (4-7 слов, пример: А какое место тебе нравится больше?)", "фраза 2 от лица собеседника (4-7 слов, пример: Давай заедем за горячим кофе)"]}.'
-
+        '''
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
         with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72 + attempt * 0.1, do_sample=True, top_p=0.9, repetition_penalty=1.18)
         raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
+        '''
+        schema = {"type": "object", "properties": {"reply": {"type": "string"}, "suggestions": {"type": "array", "items": {"type": "string"}}}, "required": ["reply", "suggestions"]}
+        res = VOICE_MODEL.create_chat_completion(messages=msgs, max_tokens=280, temperature=0.75 + attempt * 0.08, repeat_penalty=1.18, response_format={"type": "json_object", "schema": schema})
+        raw = res["choices"][0]["message"]["content"]
+
         m = re.search(r'\{.*\}', raw, re.S)
         if m:
             try:
