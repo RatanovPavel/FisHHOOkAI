@@ -83,6 +83,7 @@ def install_dependencies():
         print("✅ llama-cpp-python (CUDA) уже установлен")
     except ImportError:
         print("📦 Устанавливаю llama-cpp-python (CUDA)...")
+        os.environ["CMAKE_ARGS"] = "-DGGML_CUDA=on"
         subprocess.check_call([
             sys.executable, "-m", "pip", "install", "-q",
             "--force-reinstall", "--no-cache-dir", "llama-cpp-python",
