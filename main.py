@@ -523,7 +523,7 @@ def init_models():
         VOICE_MODEL = None
         VOICE_TOKENIZER = None
     '''
-    print("\n⏳ Загрузка Moraliane/SAINEMO-reMIX (8-bit)...")
+    print("\n⏳ Загрузка Moraliane/SAINEMO-reMIX (4-bit)...")
     try:
         model_id = "Moraliane/SAINEMO-reMIX"
         VOICE_TOKENIZER = AutoTokenizer.from_pretrained(model_id)
@@ -531,7 +531,7 @@ def init_models():
         VOICE_MODEL = AutoModelForCausalLM.from_pretrained(model_id, device_map="auto", quantization_config=q_cfg)
 
 
-        print("✅ Moraliane/SAINEMO-reMIX (8-bit) загружен в VRAM!")
+        print("✅ Moraliane/SAINEMO-reMIX (4-bit) загружен в VRAM!")
     except Exception as e:
         print(f"❌ Ошибка загрузки SAINEMO: {e}")
         VOICE_MODEL = None
