@@ -535,7 +535,7 @@ def init_models():
         print(f"❌ Ошибка загрузки SAINEMO: {e}")
         VOICE_MODEL = None
         VOICE_TOKENIZER = None
-
+    '''
     # XTTS v2
     print("\n⏳ Загрузка XTTS v2...")
     try:
@@ -589,7 +589,7 @@ def init_models():
         print("✅ Детектор FaceID загружен!")
     except Exception as e:
         print(f"⚠ Детектор FaceID не загружен: {e}")
-
+    '''
 
     gc.collect()
     torch.cuda.empty_cache()
