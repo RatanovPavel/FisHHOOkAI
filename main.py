@@ -832,6 +832,9 @@ async def process_task(task_data, ws, send_status):
                 if f_str not in mem.get("facts", []):
                     mem.setdefault("facts", []).append(f_str)
             system_prompt = generate_personality_prompt(character_key, state, mem)
+            custom_sp = data.get("custom_system_prompt", "").strip()
+            if custom_sp:
+                system_prompt = custom_sp
 
             if scenario_prompt:
                 if "🎭 Начинаем сценарий:" in user_text and chat_history:
