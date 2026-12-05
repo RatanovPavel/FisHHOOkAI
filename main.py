@@ -524,6 +524,17 @@ def init_models():
         VOICE_MODEL = None
         VOICE_TOKENIZER = None
 '''
+    print("\n⏳ Загрузка Moraliane/SAINEMO-reMIX (4-bit)...")
+    try:
+        model_id = "Moraliane/SAINEMO-reMIX"
+        VOICE_TOKENIZER = AutoTokenizer.from_pretrained(model_id)
+        q_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16, bnb_4bit_quant_type="nf4")
+        VOICE_MODEL = AutoModelForCausalLM.from_pretrained(model_id, device_map="auto", quantization_config=q_cfg)
+        print("✅ Moraliane/SAINEMO-reMIX (4-bit) загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки SAINEMO: {e}")
+        VOICE_MODEL = None
+        VOICE_TOKENIZER = None
 
     # XTTS v2
     print("\n⏳ Загрузка XTTS v2...")
