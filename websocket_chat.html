@@ -346,6 +346,17 @@
 
         <div class="text-[10px] uppercase tracking-wider text-cyan-400/70 font-bold mb-1">💬 Фразы для общения</div>
         <div id="suggestionsBar" class="flex gap-1.5 mb-2 overflow-x-auto"></div>
+        <div id="debugModelBar" style="padding:4px 12px;background:#0f172a;border-top:1px solid #1e293b;display:flex;align-items:center;gap:8px;font-size:11px;color:#94a3b8;">
+            <span>🤖 Модель:</span>
+            <select id="debugModelSelect" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:11px;">
+                <option value="OMF-Gemma3-27B-abliterated">OMF-Gemma3-27B (18+, 0.15₽)</option>
+                <option value="OMF-gemma3-27b-abliterated-dpo">OMF-Gemma3-27B-DPO (18+, 0.15₽)</option>
+                <option value="OMF-R-Moraliane/SAINEMO-reMIX">SAINEMO-reMIX 12B (18+ RU, 0.10₽)</option>
+                <option value="OMF-Pantheon-RP-1.8-24b-Small-3.1">Pantheon-RP 24B (18+, 0.15₽)</option>
+                <option value="deepseek/deepseek-v4.1-flash-alt">DeepSeek V4.1 Flash (0.09/0.36₽)</option>
+                <option value="nousresearch/hermes-4-405b">Hermes 4 405B (0.15/0.45₽)</option>
+            </select>
+        </div>
         <div class="input-row">
             <button id="micBtn" class="mic-btn" onclick="toggleRecording()" title="Голосовое сообщение">
                 🎤
@@ -581,6 +592,13 @@ function handleTaskStatus(data) {
 }
 
 function handleTaskResult(data) {
+    if (data.debug_info) {
+        const dbg = document.createElement("details");
+        dbg.style.cssText = "margin:8px 0;padding:10px;background:#111827;border:1px solid #374151;border-radius:8px;font-size:11px;color:#9ca3af;max-width:85%;z-index:10;";
+        dbg.innerHTML = `<summary style="cursor:pointer;color:#60a5fa;font-weight:bold;">🛠 ${data.debug_info.model || "LLM"} | ⏱ ${data.debug_info.elapsed || 0}с | 💰 ${data.debug_info.cost_rub || 0}₽ (${data.debug_info.tokens || ""})</summary><pre style="white-space:pre-wrap;margin-top:8px;color:#e5e7eb;font-family:monospace;"><b>SYSTEM:</b> ${data.debug_info.system_prompt}\n\n<b>RAW LLM:</b> ${data.debug_info.raw_llm}\n\n<b>IMG PROMPT:</b> ${data.debug_info.image_prompt}</pre>`;
+        const box = document.getElementById("messagesArea");
+        if (box) box.appendChild(dbg);
+    }
     hideTypingIndicator();
     isWaitingResponse = false;
     document.getElementById('sendBtn').disabled = false;
@@ -880,7 +898,7 @@ async function sendMessage(forceImg = false) {
     // Отправляем задачу через WebSocket
     ws.send(JSON.stringify({
         type: 'task',
-        task_data: {
+        task_data: { debug_model: document.getElementById("debugModelSelect")?.value || "", 
             character: characterKey,
             text_message: text,
             scene: currentNode?.scene || 'nature', scenario_prompt: currentNode?.prompt || '', scenario_branches: (currentNode?.branches || []).map(b => ({ ...b, img: scenarioNodes[b.next]?.img || '' })),
@@ -952,7 +970,7 @@ async function sendVoiceMessage(audioBlob) {
         
         ws.send(JSON.stringify({
             type: 'task',
-            task_data: {
+            task_data: { debug_model: document.getElementById("debugModelSelect")?.value || "", 
                 character: characterKey,
                 audio_base64: audioBase64,
                 text_message: '',
