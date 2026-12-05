@@ -84,7 +84,9 @@ def install_dependencies():
 install_dependencies()
 
 import speech_recognition as sr
-from transformers import AutoTokenizer, AutoModelForCausalLM
+#from transformers import AutoTokenizer, AutoModelForCausalLM
+from huggingface_hub import hf_hub_download
+from llama_cpp import Llama
 
 # ============================================================================
 # 👥 СИСТЕМА ПЕРСОНАЖЕЙ
