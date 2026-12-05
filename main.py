@@ -495,6 +495,7 @@ def init_models():
         print("⛔ Без GPU дальнейшая работа невозможна.")
         return False
 
+'''
     # Qwen-7B
     print("\n⏳ Загрузка Qwen2.5-7B-Instruct (4-bit)...")
     try:
@@ -522,6 +523,7 @@ def init_models():
         print(f"❌ Ошибка загрузки Qwen: {e}")
         VOICE_MODEL = None
         VOICE_TOKENIZER = None
+'''
 
     # XTTS v2
     print("\n⏳ Загрузка XTTS v2...")
