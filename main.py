@@ -855,6 +855,10 @@ async def process_task(task_data, ws, send_status):
                 generate_img = False
                 bot_text = f"{mem.get('user_name') or 'Милый'}, мне с тобой очень интересно, но мы ещё недостаточно близки для таких откровенных фото (нужно 💖 Доверие 40% и 🔥 Близость 50%). Пообщаемся ещё или выпьем кофе? ☕😉"            
             else:
+                explicit_photo_req = any(w in user_text.lower() for w in ["фото", "селфи", "сфоткай", "покажи себя", "пришли", "скинь"])
+                if not explicit_photo_req:
+                    intent["want_photo"] = False
+
                 if is_gift_msg or intent.get("want_photo") or generate_img:
                     generate_img = True
                     loc = mem.get("current_location", "")
