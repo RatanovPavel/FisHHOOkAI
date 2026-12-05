@@ -485,8 +485,117 @@ def generate_personality_prompt(character_key, state, mem=None):
 # ============================================================================
 # 🚀 ЗАГРУЗЧИК МОДЕЛЕЙ
 # ============================================================================
-
 def init_models():
+    global VOICE_MODEL, VOICE_TOKENIZER, TTS_ENGINE, IMAGE_MODEL, ANIME_MODEL, FACE_APP, WHISPER_MODEL
+
+
+
+    if not check_gpu():
+        print("⛔ Без GPU дальнейшая работа невозможна.")
+        return False
+
+    '''
+    # Qwen-7B
+    print("\n⏳ Загрузка Qwen2.5-7B-Instruct (4-bit)...")
+    try:
+        from transformers import BitsAndBytesConfig
+        
+        model_id = "huihui-ai/Qwen2.5-7B-Instruct-abliterated-v2"
+
+        VOICE_TOKENIZER = AutoTokenizer.from_pretrained(model_id)
+        
+        quantization_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_quant_type="nf4"
+        )
+        
+        VOICE_MODEL = AutoModelForCausalLM.from_pretrained(
+            model_id,
+            device_map="auto",
+            quantization_config=quantization_config,
+            low_cpu_mem_usage=True,
+        )
+        print("✅ Qwen-7B (4-bit) загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки Qwen: {e}")
+        VOICE_MODEL = None
+        VOICE_TOKENIZER = None
+    '''
+    print("\n⏳ Загрузка Moraliane/SAINEMO-reMIX (8-bit)...")
+    try:
+        model_id = "Moraliane/SAINEMO-reMIX"
+        VOICE_TOKENIZER = AutoTokenizer.from_pretrained(model_id)
+        q_cfg = BitsAndBytesConfig(load_in_8bit=True)
+        VOICE_MODEL = AutoModelForCausalLM.from_pretrained(model_id, device_map="auto", quantization_config=q_cfg)
+
+        print("✅ Moraliane/SAINEMO-reMIX (8-bit) загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки SAINEMO: {e}")
+        VOICE_MODEL = None
+        VOICE_TOKENIZER = None
+
+    # XTTS v2
+    print("\n⏳ Загрузка XTTS v2...")
+    try:
+        from TTS.api import TTS
+        os.environ["COQUI_TOS_AGREED"] = "1"
+        TTS_ENGINE = TTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2").to("cuda")
+        print("✅ XTTS v2 загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки XTTS v2: {e}")
+        TTS_ENGINE = None
+
+    # Whisper (распознавание голоса)
+    print("\n⏳ Загрузка Whisper...")
+    try:
+        import whisper
+        WHISPER_MODEL = whisper.load_model("base", device="cuda")
+        print("✅ Whisper загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки Whisper: {e}")
+        WHISPER_MODEL = None
+
+    
+    # Модель генерации изображений (DreamShaper + FaceID)
+    print("\n⏳ Загрузка DreamShaper + FaceID...")
+    try:
+        from diffusers import StableDiffusionPipeline, AutoencoderKL, DDIMScheduler
+        vae = AutoencoderKL.from_pretrained("stabilityai/sd-vae-ft-mse", torch_dtype=torch.float16)
+        IMAGE_MODEL = StableDiffusionPipeline.from_pretrained("Lykon/DreamShaper", vae=vae, torch_dtype=torch.float16, safety_checker=None).to("cuda")
+        IMAGE_MODEL.scheduler = DDIMScheduler.from_config(IMAGE_MODEL.scheduler.config)
+        IMAGE_MODEL.load_ip_adapter("h94/IP-Adapter-FaceID", subfolder="", weight_name="ip-adapter-faceid_sd15.bin", image_encoder_folder=None)
+        IMAGE_MODEL.load_lora_weights("h94/IP-Adapter-FaceID", weight_name="ip-adapter-faceid_sd15_lora.safetensors", adapter_name="faceid")
+        IMAGE_MODEL.load_textual_inversion("yesyeahvh/bad-hands-5", weight_name="bad-hands-5.pt", token="bad-hands-5")
+        print("✅ DreamShaper + FaceID загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки DreamShaper: {e}")
+    # Аниме-модель (Anything V3.1)
+    print("\n⏳ Загрузка Anything V3.1 (аниме)...")
+    try:
+        from diffusers import StableDiffusionPipeline
+        ANIME_MODEL = StableDiffusionPipeline.from_pretrained("Linaqruf/anything-v3-1", torch_dtype=torch.float16, safety_checker=None).to("cuda")
+        ANIME_MODEL.enable_attention_slicing()
+        ANIME_MODEL.load_textual_inversion("EvilEngine/easynegative", weight_name="easynegative.safetensors", token="EasyNegative")
+        print("✅ Anything V3.1 загружен в VRAM!")
+    except Exception as e:
+        print(f"❌ Ошибка загрузки Anything V3.1: {e}")
+    # Детектор FaceID
+    try:
+        import insightface
+        FACE_APP = insightface.app.FaceAnalysis(name="buffalo_l", providers=["CPUExecutionProvider"])
+        FACE_APP.prepare(ctx_id=0, det_size=(320, 320))
+        print("✅ Детектор FaceID загружен!")
+    except Exception as e:
+        print(f"⚠ Детектор FaceID не загружен: {e}")
+
+
+    gc.collect()
+    torch.cuda.empty_cache()
+    return VOICE_MODEL is not None
+
+def init_models_old():
     global VOICE_MODEL, VOICE_TOKENIZER, TTS_ENGINE, IMAGE_MODEL, ANIME_MODEL, FACE_APP, WHISPER_MODEL
 
 
