@@ -53,8 +53,8 @@ def install_dependencies():
     packages = {
         "transformers":             "transformers",
         "accelerate":               "accelerate",
-        #"bitsandbytes":             "bitsandbytes",
-        #"optimum":                  "optimum",
+        "bitsandbytes":             "bitsandbytes",
+        "optimum":                  "optimum",
         "coqui-tts":                "TTS",
         "diffusers":                "diffusers",
         "openai-whisper":           "whisper",
@@ -75,20 +75,6 @@ def install_dependencies():
         except ImportError:
             print(f"📦 Устанавливаю {pip_name}...")
             subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", pip_name])
-
-    try:
-        import llama_cpp
-        if not llama_cpp.llama_supports_gpu_offload():
-            raise ImportError("No CUDA")
-        print("✅ llama-cpp-python (CUDA) уже установлен")
-    except ImportError:
-        print("📦 Устанавливаю llama-cpp-python (CUDA)...")
-        os.environ["CMAKE_ARGS"] = "-DGGML_CUDA=on"
-        subprocess.check_call([
-            sys.executable, "-m", "pip", "install", "-q",
-            "--force-reinstall", "--no-cache-dir", "llama-cpp-python",
-            "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cu124"
-        ])
 
 
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "torchao"], capture_output=True, text=True)
