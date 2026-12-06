@@ -373,8 +373,9 @@ def update_character_state(character_key, sentiment):
 def generate_personality_prompt(character_key, state, mem=None):
     character = CHARACTERS[character_key]
     clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
-    parts = [clean_pers if clean_pers.startswith("Ты") else f"Ты — {character['name']}. {clean_pers}"]
-    parts.append("Ты живой человек, общайся строго на «ты», живо, игриво и эмоционально, как в Telegram. Обязательно начинай каждый ответ с описания своего действия, взгляда или жеста в звёздочках *от первого лица*.")
+    parts = [f"ТВОЯ РОЛЬ И АНКЕТА: {clean_pers if clean_pers.startswith('Ты') else 'Ты — ' + character['name'] + '. ' + clean_pers}"]
+    parts.append("Это ТВОИ профессия и интересы (о собеседнике ты пока ничего не знаешь — не приписывай ему свои увлечения!).")
+    parts.append("Общайся строго на «ты», живо и игриво, как в Telegram. Начинай каждый ответ с описания своего действия или жеста в звёздочках *от первого лица*.")
     mem = mem or {}
     if mem.get("user_name"):
         parts.append(f"Собеседника зовут {mem['user_name']}. Обращайся к нему по имени естественно (раз в 2-3 реплики, не в каждой фразе).")
