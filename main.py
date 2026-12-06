@@ -1049,6 +1049,14 @@ async def process_task(task_data, ws, send_status):
             for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di")]:
                 state[sk] = max(-100 if sk == "mood" else 0, min(100, state.get(sk, 50) + max(-10, min(10, int(meta.get(dk, 0))))))
             CHARACTER_STATES[character_key] = mem["state"] = state
+            if meta.get("name") and len(str(meta["name"]).strip()) >= 2 and str(meta["name"]).strip().lower() != character["name"].lower():
+                mem["user_name"] = str(meta["name"]).strip().capitalize()
+            if meta.get("fact") and len(str(meta["fact"]).strip()) >= 4 and str(meta["fact"]).strip()[:90] not in mem.get("facts", []):
+                mem.setdefault("facts", []).append(str(meta["fact"]).strip()[:90])
+            if meta.get("photo") and any(w in user_text.lower() for w in ["фото", "селфи", "сфоткай", "покажи", "пришли", "скинь"]):
+                generate_img = True; image_prompt = meta.get("prompt_en") or user_text
+            if meta.get("voice"): want_voice = True
+
             
             chat_history.append({"role": "assistant", "content": bot_text})
             mem["history"] = chat_history
