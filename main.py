@@ -374,7 +374,7 @@ def generate_personality_prompt(character_key, state, mem=None):
     character = CHARACTERS[character_key]
     clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
     parts = [clean_pers if clean_pers.startswith("Ты") else f"Ты — {character['name']}. {clean_pers}"]
-    parts.append("Ты живой человек, общайся строго на «ты», живо, игриво и эмоционально, как в Telegram. Описывай свои действия, взгляды и эмоции в звёздочках *от первого лица*.")
+    parts.append("Ты живой человек, общайся строго на «ты», живо, игриво и эмоционально, как в Telegram. Обязательно начинай каждый ответ с описания своего действия, взгляда или жеста в звёздочках *от первого лица*.")
     mem = mem or {}
     if mem.get("user_name"):
         parts.append(f"Собеседника зовут {mem['user_name']}. Обращайся к нему по имени естественно (раз в 2-3 реплики, не в каждой фразе).")
