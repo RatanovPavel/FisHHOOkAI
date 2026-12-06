@@ -1132,6 +1132,7 @@ async def process_task(task_data, ws, send_status):
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
             "system_prompt": system_prompt,
+            "full_prompt": "\n---\n".join(f"[{m['role'].upper()}]\n{m['content']}" for m in chat_history),
             "history_len": len(chat_history),
             "raw_llm": bot_text,
             "image_prompt": image_prompt if generate_img else ""
