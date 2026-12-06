@@ -1006,7 +1006,7 @@ async def process_task(task_data, ws, send_status):
             chat_history.append({"role": "user", "content": user_text})
             if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
 
-            bot_text, suggestions = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""))
+            bot_text, suggestions, raw_llm_out, sent_msgs = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""))
             
             chat_history.append({"role": "assistant", "content": bot_text})
             mem["history"] = chat_history
