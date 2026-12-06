@@ -823,7 +823,32 @@ def generate_suggestions(character, user_text, bot_text):
         return (lines if lines else ["💬 А что тебе ещё нравится?"]) + base
     except Exception: return ["💬 Расскажи подробнее", "💬 А что ты любишь?"] + base
 
-def generate_reply_and_suggestions(chat_history, user_name=""):
+def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
+    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
+    fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
+    default_meta = {"sugs": [], "photo": False, "voice": False, "nsfw": False, "prompt_en": "", "name": "", "fact": "", "dm": 1, "dt": 1, "di": 1, "next": ""}
+    if VOICE_MODEL is None or VOICE_TOKENIZER is None:
+        return "Привет! Расскажи, как проходит твой день?", fallback, default_meta, "", chat_history
+    msgs = [m.copy() for m in chat_history]
+    br_rule = f' Если реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id, иначе "".' if branches else ""
+    msgs[-1]["content"] += (
+        '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши живой ответ от 1-го лица (2-4 предложения), затем на новой строке поставь ||| и одну строку JSON без переносов: '
+        '{"sugs": ["ответ 1 от лица собеседника (4-7 слов)", "ответ 2 от лица собеседника (4-7 слов)"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 1, "dt": 1, "di": 1, "next": ""}' + br_rule + ')'
+    )
+    p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+    inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
+    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=420, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
+    raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True).strip()
+    parts = raw.split("|||")
+    rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', parts[0]).strip()
+    m = re.search(r'\{.*\}', parts[1], re.S) if len(parts) > 1 else None
+    try: default_meta.update(json.loads(m.group(0))) if m else None
+    except Exception: pass
+    sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:65]}" for s in default_meta.get("sugs", []) if len(str(s).strip()) > 2][:2]
+    return (rep or "Расскажи, как проходит твой день? 😉"), (sugs if len(sugs) == 2 else fallback[:2]) + base, default_meta, raw, msgs
+
+
+def generate_reply_and_suggestions_old3(chat_history, user_name=""):
     base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
     fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
     if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
