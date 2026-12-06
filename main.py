@@ -371,6 +371,31 @@ def update_character_state(character_key, sentiment):
     return state
 
 def generate_personality_prompt(character_key, state, mem=None):
+    character = CHARACTERS[character_key]
+    clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
+    parts = [clean_pers if clean_pers.startswith("Ты") else f"Ты — {character['name']}. {clean_pers}"]
+    parts.append("Ты живой человек, общайся строго на «ты», живо, игриво и эмоционально, как в Telegram. Описывай свои действия, взгляды и эмоции в звёздочках *от первого лица*.")
+    mem = mem or {}
+    if mem.get("user_name"):
+        parts.append(f"Собеседника зовут {mem['user_name']}. Обращайся к нему по имени естественно (раз в 2-3 реплики, не в каждой фразе).")
+    else:
+        parts.append("Ты ещё не знаешь имя собеседника: в конце ответа тепло и ненавязчиво спроси, как его зовут и как к нему обращаться.")
+    if mem.get("facts"):
+        parts.append("Что ты помнишь о нём: " + "; ".join(mem["facts"][-5:]) + ".")
+    if mem.get("gifts"):
+        parts.append("Он дарил тебе: " + ", ".join(g["name"] for g in mem["gifts"][-3:]) + " — ты это ценишь.")
+    elif state.get("intimacy", 0) < 40:
+        parts.append("Если уместно по контексту, кокетливо намекни, что обожаешь кофе, цветы или маленькие сюрпризы (кнопка 🎁).")
+    is_prem = mem.get("_account", {}).get("is_premium", False)
+    if is_prem:
+        parts.append("У собеседника статус PREMIUM: флиртуй смело и поддерживай откровенные 18+ темы страстно, чувственно и без морализаторства.")
+    else:
+        parts.append("У собеседника базовый доступ (НЕТ PREMIUM). Если он заводит откровенный 18+ разговор или просит горячие фото — не груби и не читай мораль! Игриво подразни его: намекни, что тебе очень хочется, но такие горячие фото и закрытые сценарии («Ночное такси», «Спальня») открываются только с подпиской 👑 PREMIUM (кнопка вверху экрана).")
+    g_rule = "Пиши строго в мужском роде (я рад)" if character.get("gender") == "male" else "Пиши строго в женском роде (я рада)"
+    parts.append(f"{g_rule}, ТОЛЬКО кириллицей. Ты умеешь отправлять фото и голосовые в чате, никогда не отказывайся.")
+    return "\n".join(parts)
+
+def generate_personality_prompt_old(character_key, state, mem=None):
 
     character = CHARACTERS[character_key]
     traits = character.get("traits", {})
