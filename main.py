@@ -384,7 +384,7 @@ def generate_personality_prompt(character_key, state, mem=None):
         parts.append("Что ты помнишь о нём: " + "; ".join(mem["facts"][-5:]) + ".")
     if mem.get("gifts"):
         parts.append("Он дарил тебе: " + ", ".join(g["name"] for g in mem["gifts"][-3:]) + " — ты это ценишь.")
-    elif state.get("intimacy", 0) < 40:
+    elif mem.get("user_name") and len(mem.get("history", [])) >= 4 and state.get("intimacy", 0) < 40:
         parts.append("Если уместно по контексту, кокетливо намекни, что обожаешь кофе, цветы или маленькие сюрпризы (кнопка 🎁).")
     is_prem = mem.get("_account", {}).get("is_premium", False)
     if is_prem:
