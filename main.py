@@ -1133,11 +1133,12 @@ async def process_task(task_data, ws, send_status):
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
             "system_prompt": system_prompt,
-            "full_prompt": "\n---\n".join(f"[{m['role'].upper()}]\n{m['content']}" for m in chat_history),
-            "history_len": len(chat_history),
-            "raw_llm": bot_text,
+            "full_prompt": "\n---\n".join(f"[{m['role'].upper()}]\n{m['content']}" for m in sent_msgs),
+            "history_len": len(sent_msgs),
+            "raw_llm": raw_llm_out,
             "image_prompt": image_prompt if generate_img else ""
         },
+
     }
     
     # Отправляем аудио (сжимаем WAV -> MP3 для быстрой доставки)
