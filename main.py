@@ -994,20 +994,9 @@ async def process_task(task_data, ws, send_status):
             is_gift_msg = "подарил тебе:" in user_text.lower() or "🎁" in user_text
             if image_prompt: mem["current_location"] = re.sub(r'^(young\s+)?(woman|man|girl|boy)\s+', '', image_prompt, flags=re.I)
             elif not scenario_prompt: mem["current_location"] = ""
-            intent = await asyncio.to_thread(classify_user_intent, user_text, scenario_branches, mem.get("last_photo_prompt", ""), mem.get("current_location", ""))
-
-
             state = get_character_state(character_key)
-            for sk, dk in [("mood", "d_mood"), ("trust", "d_trust"), ("intimacy", "d_intimacy"), ("energy", "d_energy")]:
-                state[sk] = max(-100 if sk == "mood" else 0, min(100, state.get(sk, 50) + max(-25, min(20, int(intent.get(dk, 0))))))
-            CHARACTER_STATES[character_key] = mem["state"] = state
+            intent = {"want_photo": False, "want_voice": False, "is_nsfw": False, "photo_prompt": "", "next_node": ""}
 
-            if intent.get("user_name") and len(str(intent["user_name"]).strip()) >= 2:
-                mem["user_name"] = str(intent["user_name"]).strip().capitalize()
-            if intent.get("fact") and len(str(intent["fact"]).strip()) >= 4:
-                f_str = str(intent["fact"]).strip()[:90]
-                if f_str not in mem.get("facts", []):
-                    mem.setdefault("facts", []).append(f_str)
             system_prompt = generate_personality_prompt(character_key, state, mem)
             custom_sp = data.get("custom_system_prompt", "").strip()
             if custom_sp:
