@@ -374,7 +374,7 @@ def generate_personality_prompt(character_key, state, mem=None):
     character = CHARACTERS[character_key]
     clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
     parts = [f"ТВОЯ РОЛЬ И АНКЕТА: {clean_pers if clean_pers.startswith('Ты') else 'Ты — ' + character['name'] + '. ' + clean_pers}"]
-    parts.append("Это ТВОИ профессия и интересы (о собеседнике ты пока ничего не знаешь — не приписывай ему свои увлечения!).")
+    parts.append("Это ТВОЯ личная анкета и твои увлечения (не приписывай их собеседнику!).")
     parts.append("Общайся строго на «ты», живо и игриво, как в Telegram. Начинай каждый ответ с описания своего действия или жеста в звёздочках *от первого лица*.")
     mem = mem or {}
     if mem.get("user_name"):
