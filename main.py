@@ -372,8 +372,9 @@ def update_character_state(character_key, sentiment):
 
 def generate_personality_prompt(character_key, state, mem=None):
     character = CHARACTERS[character_key]
-    clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно|Твоя профессия:|О себе ты говоришь так:|Твои интересы:)[^.]*\.', '', character.get('personality', '')).strip()
-    parts = [f"Тебя зовут {character['name']}. {character.get('personality', '').replace('Твоя профессия:', 'Ты работаешь как').replace('О себе ты говоришь так:', 'О себе:').replace('Твои интересы:', 'Ты сама обожаешь')}"]
+    clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
+    base_pers = clean_pers.replace('Твоя профессия:', 'Ты работаешь как').replace('О себе ты говоришь так:', 'О себе:').replace('Твои интересы:', 'Ты сама обожаешь')
+    parts = [base_pers if base_pers.startswith("Ты") else f"Тебя зовут {character['name']}. {base_pers}"]
     mem = mem or {}
     if not mem.get("history"):
         parts.append("Собеседник только что написал тебе первым — ты пока ничего не знаешь о нём и его увлечениях.")
