@@ -811,7 +811,8 @@ def generate_reply_and_suggestions(chat_history, user_name=""):
     parts = raw.split("|||")
     rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', parts[0]).strip()
     sugs = [f"💬 {s.strip()[:65]}" for s in parts[1].split(";") if len(s.strip()) > 2][:2] if len(parts) > 1 else []
-    return (rep or "Расскажи, как проходит твой день? 😉"), (sugs if len(sugs) == 2 else fallback[:2]) + base
+    return (rep or "Расскажи, как проходит твой день? 😉"), (sugs if len(sugs) == 2 else fallback[:2]) + base, raw, msgs
+
 
 
 def generate_reply_and_suggestions_old2(chat_history, user_name=""):
