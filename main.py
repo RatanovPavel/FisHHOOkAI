@@ -833,9 +833,10 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     msgs = [m.copy() for m in chat_history]
     br_rule = f' Если реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id, иначе "".' if branches else ""
     msgs[-1]["content"] += (
-        '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши живой ответ от 1-го лица (2-4 предложения), затем на новой строке поставь ||| и одну строку JSON без переносов: '
+        '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши весь свой ответ целиком от 1-го лица (в звёздочках пиши глаголы от 1-го лица: *улыбаюсь*, *смеюсь*, НИКОГДА не пиши от 3-го лица), затем в самом конце поставь ||| и одну строку JSON без переносов, после закрывающей скобки } НИЧЕГО не пиши: '
         '{"sugs": ["ответ 1 от лица собеседника (4-7 слов)", "ответ 2 от лица собеседника (4-7 слов)"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 1, "dt": 1, "di": 1, "next": ""}' + br_rule + ')'
     )
+
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
     with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=420, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
