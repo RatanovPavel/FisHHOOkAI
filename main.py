@@ -837,8 +837,9 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     msgs = [m.copy() for m in chat_history]
     br_rule = f' Если реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id, иначе "".' if branches else ""
     msgs[-1]["content"] += (
-        '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши весь свой ответ целиком от 1-го лица (в звёздочках пиши глаголы от 1-го лица: *улыбаюсь*, *смеюсь*, НИКОГДА не пиши от 3-го лица), затем в самом конце поставь ||| и одну строку JSON без переносов, после закрывающей скобки } НИЧЕГО не пиши: '
-        '{"sugs": ["ответ 1 от лица собеседника (4-7 слов)", "ответ 2 от лица собеседника (4-7 слов)"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 1, "dt": 1, "di": 1, "next": ""}' + br_rule + ')'
+        '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: ответ от 1-го лица, затем ||| и JSON-строка: '
+        '{"sugs": ["..."], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": -2, "dt": -1, "di": 0, "next": ""} '
+        'Где dm/dt/di — целые числа от -5 до 5: изменение настроения, доверия и близости (минус при грубости/холодности, плюс при тепле/флирте).' + br_rule + ')'
     )
 
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
