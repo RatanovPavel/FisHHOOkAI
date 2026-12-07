@@ -835,6 +835,7 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     if VOICE_MODEL is None or VOICE_TOKENIZER is None:
         return "Привет! Расскажи, как проходит твой день?", fallback, default_meta, "", chat_history
     msgs = [m.copy() for m in chat_history]
+
     br_rule = f' Если реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id, иначе "".' if branches else ' Поле "next" оставь пустым "".'
     msgs[-1]["content"] += (
         '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши ответ от 1-го лица (в звёздочках пиши глаголы от 1-го лица: *улыбаюсь*), затем поставь ||| и одну строку JSON без переносов, после закрывающей скобки } НИЧЕГО не пиши: '
