@@ -1186,6 +1186,7 @@ async def process_task(task_data, ws, send_status):
         "audio_url": None,
         "image_url": None,
         "suggestions": suggestions,
+        "stat_delta": {"mood": int(meta.get("dm", 0)), "trust": int(meta.get("dt", 0)), "intimacy": int(meta.get("di", 0))} if 'meta' in locals() else None,
         "next_node": intent.get("next_node", ""),
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
