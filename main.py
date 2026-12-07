@@ -1053,8 +1053,9 @@ async def process_task(task_data, ws, send_status):
             if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
 
             bot_text, suggestions, meta, raw_llm_out, sent_msgs = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""), scenario_branches)
-            for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di")]:
+            for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]:
                 state[sk] = max(-100 if sk == "mood" else 0, min(100, state.get(sk, 50) + max(-20, min(10, int(meta.get(dk, 0))))))
+
 
             CHARACTER_STATES[character_key] = mem["state"] = state
             if meta.get("name") and len(str(meta["name"]).strip()) >= 2 and str(meta["name"]).strip().lower() != character["name"].lower():
@@ -1187,7 +1188,7 @@ async def process_task(task_data, ws, send_status):
         "audio_url": None,
         "image_url": None,
         "suggestions": suggestions,
-        "stat_delta": {"mood": int(meta.get("dm", 0)), "trust": int(meta.get("dt", 0)), "intimacy": int(meta.get("di", 0))} if 'meta' in locals() else None,
+        "stat_delta": {k: int(meta.get(d, 0)) for k, d in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]} if 'meta' in locals() else None,
         "next_node": intent.get("next_node", ""),
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
