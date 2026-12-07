@@ -402,8 +402,9 @@ def generate_personality_prompt(character_key, state, mem=None):
     parts.append(f"[ПРАВИЛА И ОБРАЗЕЦ ВЫВОДА]\n{g_rule}, ТОЛЬКО кириллицей. Ты умеешь отправлять фото и голосовые в чате, никогда не отказывайся.")
     parts.append('Образец ответа:\n*Улыбаюсь и поправляю ремешок фотоаппарата.* Привет! Обожаю вечерние прогулки по старым улочкам. А как тебя зовут?')
     parts.append('||| {"sugs": ["Привет! Расскажи о себе", "Какие места в городе любишь?"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 2, "dt": 1, "di": 1, "next": ""}')
-    parts.append('Где sugs — 2 ответа ПОЛЬЗОВАТЕЛЯ (не твоих!), photo — true только при просьбе фото (тогда prompt_en на англ. 10-15 слов), dm/dt/di — целые числа от -5 до 5 (минус при грубости, плюс при тепле/флирте).')
+    parts.append('Где sugs — ВСЕГДА 2 фразы ПОЛЬЗОВАТЕЛЯ (не пустой массив!), photo — true только при просьбе фото (иначе prompt_en=""), dm/dt/di — целые числа от -15 до 5 (за мат и грубость ставь -10..-15, за тепло и подарки +2..+5).')
     return "\n\n".join(parts)
+
 
 def generate_personality_prompt33(character_key, state, mem=None):
     character = CHARACTERS[character_key]
