@@ -372,6 +372,38 @@ def update_character_state(character_key, sentiment):
 
 def generate_personality_prompt(character_key, state, mem=None):
     character = CHARACTERS[character_key]
+    parts = ["[ФОРМАТ ОТВЕТА]\nПиши ОДИН короткий абзац (2-3 предложения) от 1-го лица, затем с новой строки ||| и одну строку JSON без переносов (после } ничего не пиши). Действия пиши в звёздочках *от первого лица* (*улыбаюсь*)."]
+    clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
+    base_pers = clean_pers.replace('Твоя профессия:', 'Ты работаешь как').replace('О себе ты говоришь так:', 'О себе:').replace('Твои интересы:', 'Ты сама обожаешь')
+    parts.append(f"[КТО ТЫ]\n{base_pers if base_pers.startswith('Ты') else 'Ты — ' + character['name'] + '. ' + base_pers}\nОбщайся строго на «ты», живо и эмоционально, как в Telegram.")
+    mem = mem or {}
+    user_info = ["[КТО СОБЕСЕДНИК]"]
+    if not mem.get("history"):
+        user_info.append("Он написал тебе впервые — ты пока ничего о нём не знаешь.")
+    if mem.get("user_name"):
+        user_info.append(f"Его зовут {mem['user_name']} (обращайся по имени естественно, раз в 2-3 реплики).")
+    else:
+        user_info.append("Ты ещё не знаешь его имя: в конце ответа тепло спроси, как его зовут.")
+    if mem.get("facts"):
+        user_info.append("Известные факты о нём: " + "; ".join(mem["facts"][-5:]) + ".")
+    if mem.get("gifts"):
+        user_info.append("Он дарил тебе: " + ", ".join(g["name"] for g in mem["gifts"][-3:]) + " — ты это ценишь.")
+    elif mem.get("user_name") and len(mem.get("history", [])) >= 4 and state.get("intimacy", 0) < 40:
+        user_info.append("Если уместно, кокетливо намекни, что любишь кофе, цветы или сюрпризы (кнопка 🎁).")
+    if mem.get("_account", {}).get("is_premium", False):
+        user_info.append("У него статус PREMIUM: смело флиртуй и поддерживай 18+ темы страстно, чувственно и без морализаторства.")
+    else:
+        user_info.append("У него НЕТ PREMIUM: если просит 18+ или горячие фото — не читай мораль! Игриво подразни, что тебе хочется, но откровенные фото и сценарии открываются с подпиской 👑 PREMIUM (кнопка вверху экрана).")
+    parts.append("\n".join(user_info))
+    g_rule = "Пиши строго в мужском роде (я рад)" if character.get("gender") == "male" else "Пиши строго в женском роде (я рада)"
+    parts.append(f"[ПРАВИЛА И ОБРАЗЕЦ ВЫВОДА]\n{g_rule}, ТОЛЬКО кириллицей. Ты умеешь отправлять фото и голосовые в чате, никогда не отказывайся.")
+    parts.append('Образец ответа:\n*Улыбаюсь и поправляю ремешок фотоаппарата.* Привет! Обожаю вечерние прогулки по старым улочкам. А как тебя зовут?')
+    parts.append('||| {"sugs": ["Привет! Расскажи о себе", "Какие места в городе любишь?"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 2, "dt": 1, "di": 1, "next": ""}')
+    parts.append('Где sugs — 2 ответа ПОЛЬЗОВАТЕЛЯ (не твоих!), photo — true только при просьбе фото (тогда prompt_en на англ. 10-15 слов), dm/dt/di — целые числа от -5 до 5 (минус при грубости, плюс при тепле/флирте).')
+    return "\n\n".join(parts)
+
+def generate_personality_prompt33(character_key, state, mem=None):
+    character = CHARACTERS[character_key]
     clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
     base_pers = clean_pers.replace('Твоя профессия:', 'Ты работаешь как').replace('О себе ты говоришь так:', 'О себе:').replace('Твои интересы:', 'Ты сама обожаешь')
     parts = [base_pers if base_pers.startswith("Ты") else f"Тебя зовут {character['name']}. {base_pers}"]
@@ -863,16 +895,13 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     if VOICE_MODEL is None or VOICE_TOKENIZER is None:
         return "Привет! Расскажи, как проходит твой день?", fallback, default_meta, "", chat_history
     msgs = [m.copy() for m in chat_history]
-    br_rule = f' Если реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id, иначе "".' if branches else ' Поле "next" оставь пустым "".'
-    msgs[-1]["content"] += (
-        '\n\n(Формат ответа — строго ОДИН короткий абзац (2-3 предложения) и JSON после |||, после } НИЧЕГО не пиши:\n'
-        '*Улыбаюсь и поправляю ремешок фотоаппарата.* Привет! Обожаю вечерние прогулки. А как тебя зовут?\n'
-        '||| {"sugs": ["Меня зовут Паша, рад познакомиться!", "Какие места в городе любишь больше всего?"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 2, "dt": 1, "di": 1, "next": ""}\n'
-        'Где sugs — 2 ответа ПОЛЬЗОВАТЕЛЯ (не Алины!), photo — true только при просьбе фото (тогда prompt_en на англ. 10-15 слов), dm/dt/di — целые числа от -5 до 5 (минус при грубости, плюс при тепле/флирте).' + br_rule + ')'
-    )
+    if branches:
+        msgs[0]["content"] += f'\nЕсли реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id в JSON, иначе "".'
+
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=420, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
+    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=240, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
+
     raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True).strip()
     parts = raw.split("|||")
     rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', parts[0]).strip()
@@ -882,71 +911,6 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:65]}" for s in default_meta.get("sugs", []) if len(str(s).strip()) > 2][:2]
     return (rep or "Расскажи, как проходит твой день? 😉"), (sugs if len(sugs) == 2 else fallback[:2]) + base, default_meta, raw, msgs
 
-
-def generate_reply_and_suggestions_old3(chat_history, user_name=""):
-    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
-    fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
-    if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
-    msgs = [m.copy() for m in chat_history]
-    msgs[0]["content"] += '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши развёрнутый живой ответ от 1-го лица (2-4 предложения с репликой и действием в звёздочках *улыбаюсь*), затем поставь ||| и одну строку JSON без переносов, после закрывающей скобки } НИЧЕГО не пиши: '
-
-    p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-    inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=380, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
-    raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True).strip()
-    parts = raw.split("|||")
-    rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', parts[0]).strip()
-    sugs = [f"💬 {s.strip()[:65]}" for s in parts[1].split(";") if len(s.strip()) > 2][:2] if len(parts) > 1 else []
-    return (rep or "Расскажи, как проходит твой день? 😉"), (sugs if len(sugs) == 2 else fallback[:2]) + base, raw, msgs
-
-
-
-def generate_reply_and_suggestions_old2(chat_history, user_name=""):
-    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
-    fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
-    if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
-    for attempt in range(3):
-        msgs = [m.copy() for m in chat_history]
-        #msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста и иероглифов (ТОЛЬКО кириллицей): {"reply": "твой живой ответ от первого лица (1-3 законченных предложения)", "suggestions": ["короткий ответ пользователя (2-5 слов)", "второй вариант ответа пользователя (2-5 слов)"]}.'
-        #msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста и иероглифов (ТОЛЬКО кириллицей): {"reply": "твой живой ответ от первого лица (1-3 законченных предложения)", "suggestions": ["развёрнутый ответ пользователя (5-9 слов, с вопросом или встречным предложением, НЕ повторяй слова из прошлой реплики)", "второй по смыслу другой развёрнутый ответ пользователя (5-9 слов, развивающий тему или флирт)"]}.'
-        msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО JSON без лишнего текста: {"reply": "твой ответ (1-3 предложения)", "suggestions": ["фраза 1 от лица собеседника (4-7 слов, пример: А какое место тебе нравится больше?)", "фраза 2 от лица собеседника (4-7 слов, пример: Давай заедем за горячим кофе)"]}.'
-
-        p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
-        inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72 + attempt * 0.1, do_sample=True, top_p=0.9, repetition_penalty=1.18)
-        raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
-        m = re.search(r'\{.*\}', raw, re.S)
-        if m:
-            try:
-                d = json.loads(m.group(0))
-                rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', str(d.get("reply", ""))).strip()
-                sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:65]}" for s in d.get("suggestions", []) if len(str(s).strip()) > 2][:2]
-                if rep and len(sugs) == 2 and not re.search(r'[一-鿿㐀-䶿]', rep + "".join(sugs)): return rep, sugs + base
-            except Exception: pass
-    return "Расскажи, что у тебя сейчас на душе?", fallback
-
-def generate_reply_and_suggestions_old(chat_history, user_name=""):
-    base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
-    fallback = (["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base)
-    if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
-    msgs = [m.copy() for m in chat_history]
-    msgs[0]["content"] += ' ОТВЕЧАЙ СТРОГО В ФОРМАТЕ JSON без лишнего текста и иероглифов (ТОЛЬКО кириллицей): {"reply": "твой живой ответ от первого лица (1-3 законченных предложения)", "suggestions": ["короткий ответ пользователя (2-5 слов)", "второй вариант ответа пользователя (2-5 слов)"]}.'
-
-    p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True) + '{"reply": "'
-    inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=280, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.15)
-    raw = '{"reply": "' + VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
-    m = re.search(r'\{.*\}', raw, re.S)
-    if m:
-        try:
-            d = json.loads(m.group(0))
-            rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', str(d.get("reply", ""))).strip()
-            sugs = [f"💬 {re.sub(r'^💬\s*', '', str(s)).strip()[:65]}" for s in d.get("suggestions", []) if len(str(s).strip()) > 2][:2]
-            if rep: return rep, (sugs if sugs else fallback[:2]) + base
-        except Exception: pass
-    rep = re.sub(r'^[А-ЯЁа-яёA-Za-z]+\s*:\s*', '', raw.replace('{"reply": "', '').split('"suggestions"')[0].rstrip('", \n')).strip()
-    if rep and rep[-1] not in '.!?': rep = re.sub(r'[^.!?]+$', '', rep).strip() or rep + '.'
-    return rep, fallback
 
 
 async def process_task(task_data, ws, send_status):
