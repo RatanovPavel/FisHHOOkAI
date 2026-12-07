@@ -862,7 +862,8 @@ def generate_reply_and_suggestions_old3(chat_history, user_name=""):
     fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
     if VOICE_MODEL is None or VOICE_TOKENIZER is None: return "Привет! Расскажи, как проходит твой день?", fallback
     msgs = [m.copy() for m in chat_history]
-    msgs[0]["content"] += ' Пиши живо, чувственно, описывай действия в звёздочках *вот так*. В самом конце ответа напиши символ ||| и 2 коротких варианта ответа собеседника через ; (пример: ||| Расскажи подробнее; А что тебе нравится?).'
+    msgs[0]["content"] += '\n\n(СТРОГИЙ ФОРМАТ ВЫВОДА: напиши развёрнутый живой ответ от 1-го лица (2-4 предложения с репликой и действием в звёздочках *улыбаюсь*), затем поставь ||| и одну строку JSON без переносов, после закрывающей скобки } НИЧЕГО не пиши: '
+
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
     with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=380, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
