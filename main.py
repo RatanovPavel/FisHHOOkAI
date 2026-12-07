@@ -378,6 +378,34 @@ def generate_personality_prompt(character_key, state, mem=None):
     mem = mem or {}
     if not mem.get("history"):
         parts.append("Собеседник только что написал тебе первым — ты пока ничего не знаешь о нём и его увлечениях.")
+    parts.append("Общайся строго на «ты», живо и игриво, как в Telegram. Начинай каждый ответ с описания своего действия или жеста в звёздочках *от первого лица*.")
+    if mem.get("user_name"):
+        parts.append(f"Собеседника зовут {mem['user_name']}. Обращайся к нему по имени естественно (раз в 2-3 реплики, не в каждой фразе).")
+    else:
+        parts.append("ВАЖНО: Ты ещё не знаешь имя собеседника! Обязательно в самом конце ответа тепло спроси, как его зовут (например: «А как тебя зовут?»).")
+    if mem.get("facts"):
+        parts.append("Что ты помнишь о нём: " + "; ".join(mem["facts"][-5:]) + ".")
+    if mem.get("gifts"):
+        parts.append("Он дарил тебе: " + ", ".join(g["name"] for g in mem["gifts"][-3:]) + " — ты это ценишь.")
+    elif mem.get("user_name") and len(mem.get("history", [])) >= 4 and state.get("intimacy", 0) < 40:
+        parts.append("Если уместно по контексту, кокетливо намекни, что обожаешь кофе, цветы или маленькие сюрпризы (кнопка 🎁).")
+    is_prem = mem.get("_account", {}).get("is_premium", False)
+    if is_prem:
+        parts.append("У собеседника статус PREMIUM: флиртуй смело и поддерживай откровенные 18+ темы страстно, чувственно и без морализаторства.")
+    else:
+        parts.append("У собеседника базовый доступ (НЕТ PREMIUM)...") # см. логику пейволла для 18+ и PREMIUM
+    g_rule = "Пиши строго в мужском роде (я рад)" if character.get("gender") == "male" else "Пиши строго в женском роде (я рада)"
+    parts.append(f"{g_rule}, ТОЛЬКО кириллицей. Ты умеешь отправлять фото и голосовые в чате, никогда не отказывайся.")
+    return "\n".join(parts)
+
+def generate_personality_prompt22(character_key, state, mem=None):
+    character = CHARACTERS[character_key]
+    clean_pers = re.sub(r'(?:Общайся профессионально|Говорит спокойно)[^.]*\.', '', character.get('personality', '')).strip()
+    base_pers = clean_pers.replace('Твоя профессия:', 'Ты работаешь как').replace('О себе ты говоришь так:', 'О себе:').replace('Твои интересы:', 'Ты сама обожаешь')
+    parts = [base_pers if base_pers.startswith("Ты") else f"Тебя зовут {character['name']}. {base_pers}"]
+    mem = mem or {}
+    if not mem.get("history"):
+        parts.append("Собеседник только что написал тебе первым — ты пока ничего не знаешь о нём и его увлечениях.")
 
     parts.append("Общайся строго на «ты», живо и игриво, как в Telegram. Начинай каждый ответ с описания своего действия или жеста в звёздочках *от первого лица*.")
     mem = mem or {}
