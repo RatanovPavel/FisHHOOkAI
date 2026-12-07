@@ -863,17 +863,13 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     if VOICE_MODEL is None or VOICE_TOKENIZER is None:
         return "Привет! Расскажи, как проходит твой день?", fallback, default_meta, "", chat_history
     msgs = [m.copy() for m in chat_history]
-
     br_rule = f' Если реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id, иначе "".' if branches else ' Поле "next" оставь пустым "".'
     msgs[-1]["content"] += (
-        '\n\n(Формат ответа — строго как в образце:\n'
-        '*Улыбаюсь и поправляю ремешок фотоаппарата.* Привет! Обожаю вечерние прогулки по старым улочкам. А ты часто выбираешься куда-нибудь после работы?\n'
-        '||| {"sugs": ["Да, люблю гулять по центру", "Покажешь свои лучшие снимки?"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 2, "dt": 1, "di": 1, "next": ""}'
-        + br_rule + ')'
+        '\n\n(Формат ответа — строго как в образце, после } НИЧЕГО не пиши:\n'
+        '*Улыбаюсь и поправляю ремешок фотоаппарата.* Привет! Обожаю вечерние прогулки по старым улочкам. А как тебя зовут?\n'
+        '||| {"sugs": ["Меня зовут Паша, рад познакомиться!", "Какие места в городе любишь больше всего?"], "photo": false, "voice": false, "nsfw": false, "prompt_en": "", "name": "", "fact": "", "dm": 2, "dt": 1, "di": 1, "next": ""}\n'
+        'Где sugs — 2 ответа ПОЛЬЗОВАТЕЛЯ (не Алины!), photo — true только при просьбе фото (тогда prompt_en на англ. 10-15 слов), dm/dt/di — целые числа от -5 до 5 (минус при грубости, плюс при тепле/флирте).' + br_rule + ')'
     )
-
-
-
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
     with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=420, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
