@@ -1052,7 +1052,8 @@ async def process_task(task_data, ws, send_status):
 
             bot_text, suggestions, meta, raw_llm_out, sent_msgs = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""), scenario_branches)
             for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di")]:
-                state[sk] = max(-100 if sk == "mood" else 0, min(100, state.get(sk, 50) + max(-10, min(10, int(meta.get(dk, 0))))))
+                state[sk] = max(-100 if sk == "mood" else 0, min(100, state.get(sk, 50) + max(-20, min(10, int(meta.get(dk, 0))))))
+
             CHARACTER_STATES[character_key] = mem["state"] = state
             if meta.get("name") and len(str(meta["name"]).strip()) >= 2 and str(meta["name"]).strip().lower() != character["name"].lower():
                 mem["user_name"] = str(meta["name"]).strip().capitalize()
