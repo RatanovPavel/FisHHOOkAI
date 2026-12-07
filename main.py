@@ -896,7 +896,8 @@ def generate_suggestions(character, user_text, bot_text):
 def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     base = ["📸 Пришли фоточку", "🎤 Ответь голосом"]
     fallback = ["💬 Расскажи подробнее", "💬 А что тебе нравится?"] + base
-    default_meta = {"sugs": [], "photo": False, "voice": False, "nsfw": False, "prompt_en": "", "name": "", "fact": "", "dm": 1, "dt": 1, "di": 1, "next": ""}
+    default_meta = {"sugs": [], "photo": False, "voice": False, "nsfw": False, "prompt_en": "", "name": "", "fact": "", "dm": 1, "dt": 1, "di": 1, "de": -1, "next": ""}
+
     if VOICE_MODEL is None or VOICE_TOKENIZER is None:
         return "Привет! Расскажи, как проходит твой день?", fallback, default_meta, "", chat_history
     msgs = [m.copy() for m in chat_history]
