@@ -1180,6 +1180,14 @@ async def process_task(task_data, ws, send_status):
     
     if not suggestions: suggestions = ["💬 Расскажи подробнее", "💬 Как твоё настроение?", "📸 Пришли фоточку", "🎤 Ответь голосом"]
 
+    g_bonus = {"mood": 0, "trust": 0, "intimacy": 0, "energy": 0}
+    if "подарил тебе:" in user_text.lower():
+        ul = user_text.lower()
+        if "кофе" in ul: g_bonus = {"mood": 5, "trust": 0, "intimacy": 0, "energy": 20}
+        elif "букет" in ul or "цвет" in ul: g_bonus = {"mood": 25, "trust": 5, "intimacy": 5, "energy": 0}
+        elif "вин" in ul: g_bonus = {"mood": 10, "trust": 30, "intimacy": 10, "energy": 0}
+        elif "украшен" in ul: g_bonus = {"mood": 15, "trust": 20, "intimacy": 40, "energy": 10}
+
     result = {
         "type": "task_result",
         "task_id": task_id,
@@ -1188,7 +1196,7 @@ async def process_task(task_data, ws, send_status):
         "audio_url": None,
         "image_url": None,
         "suggestions": suggestions,
-        "stat_delta": {k: int(meta.get(d, 0)) for k, d in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]} if 'meta' in locals() else None,
+        "stat_delta": {k: int(meta.get(d, 0)) + g_bonus[k] for k, d in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]} if 'meta' in locals() else None,
         "next_node": intent.get("next_node", ""),
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
