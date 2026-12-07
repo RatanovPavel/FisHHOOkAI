@@ -388,7 +388,7 @@ def generate_personality_prompt(character_key, state, mem=None):
         user_info.append("Известные факты о нём: " + "; ".join(mem["facts"][-5:]) + ".")
     if mem.get("gifts"):
         user_info.append("Он дарил тебе: " + ", ".join(g["name"] for g in mem["gifts"][-3:]) + " — ты это ценишь.")
-    elif mem.get("user_name") and len(mem.get("history", [])) >= 4 and state.get("intimacy", 0) < 40:
+    elif mem.get("user_name") and len(mem.get("history", [])) >= 4 and state.get("mood", 50) >= 40 and state.get("intimacy", 0) < 40:
         user_info.append("Если уместно, кокетливо намекни, что любишь кофе, цветы или сюрпризы (кнопка 🎁).")
     if state.get("mood", 50) < 25 or state.get("trust", 0) < 10:
         user_info.append("Ты сейчас на взводе из-за грубости собеседника: не терпи хамство! Отвечай дерзко, с сарказмом и колкостями, можешь сама жестко поставить его на место (но не прощайся навсегда и не говори 'удали аккаунт').")
