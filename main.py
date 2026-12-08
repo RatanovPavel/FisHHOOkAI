@@ -1189,6 +1189,16 @@ async def process_task(task_data, ws, send_status):
         elif "вин" in ul: g_bonus = {"mood": 10, "trust": 30, "intimacy": 10, "energy": 0}
         elif "украшен" in ul: g_bonus = {"mood": 15, "trust": 20, "intimacy": 40, "energy": 10}
 
+    if user_text.startswith("🎭 Начинаем сценарий:"):
+        mem["scenario_progress"] = 0
+    prog = int(mem.get("scenario_progress", 0))
+    if scenario_node_id and 'meta' in locals():
+        gift_prog = 40 if "подарил тебе:" in user_text.lower() else 0
+        chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 25)
+        step_gain = (int(meta.get("dm", 0)) + int(meta.get("dt", 0)) + int(meta.get("di", 0)) + g_bonus["mood"] + g_bonus["trust"] + g_bonus["intimacy"]) * 2 + gift_prog + chat_buff
+        prog = max(0, min(100, prog + step_gain))
+        mem["scenario_progress"] = prog
+
     result = {
         "type": "task_result",
         "task_id": task_id,
@@ -1198,6 +1208,7 @@ async def process_task(task_data, ws, send_status):
         "image_url": None,
         "suggestions": suggestions,
         "stat_delta": {k: int(meta.get(d, 0)) + g_bonus[k] for k, d in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]} if 'meta' in locals() else None,
+        "scenario_progress": prog,
         "next_node": intent.get("next_node", ""),
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
