@@ -901,8 +901,10 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
         return "Привет! Расскажи, как проходит твой день?", fallback, default_meta, "", chat_history
     msgs = [m.copy() for m in chat_history]
 
-    br_txt = f'\nЕсли реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id в JSON, иначе "".' if branches else ""
-    msgs[-1]["content"] += f"\n(Соблюдай [ФОРМАТ ОТВЕТА]: 1 абзац + ||| JSON.{br_txt})"
+    clean_br = [{"if": b.get("if", ""), "next": b.get("next", "")} for b in (branches or [])]
+    br_hint = f" Ветки: {json.dumps(clean_br, ensure_ascii=False)} (укажи id в поле \"next\" полного JSON)." if clean_br else ""
+    msgs[-1]["content"] += f"\n(Соблюдай [ФОРМАТ ОТВЕТА]: 1 абзац + ||| полный JSON со всеми ключами.{br_hint})"
+
 
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
