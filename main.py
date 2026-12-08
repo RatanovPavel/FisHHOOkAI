@@ -276,7 +276,16 @@ def load_server_memory(character_key):
     return {"user_name": "", "facts": [], "state": {}, "gifts": [], "history": [], "_account": {}}
 
 
-def save_server_memory(character_key, mem):
+def if user_text.startswith("🎭 Начинаем сценарий:") or data.get("reset_node_progress"):
+                mem["scenario_progress"] = 0
+            prog = int(mem.get("scenario_progress", 0))
+            if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
+                chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
+                raw_s = int(stat_delta.get("mood", 0)) + int(stat_delta.get("trust", 0)) + int(stat_delta.get("intimacy", 0))
+                step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
+                prog = max(0, min(100, prog + step_gain))
+                mem["scenario_progress"] = prog
+            save_server_memory(character_key, mem):
     base_url = get_http_base_url()
     try:
         requests.post(f"{base_url}/api/memory/{USER_ID}/{character_key}", json=mem, timeout=10)
@@ -955,6 +964,7 @@ async def process_task(task_data, ws, send_status):
     scenario_branches = data.get("scenario_branches", [])
     quest_lock_reason = data.get("quest_lock_reason", "")
     scenario_node_id = data.get("scenario_node_id", "")
+    scenario_actor = data.get("scenario_actor", "").strip()
     cached_img_url = f"/characters/{character_key}/scenarios/{scenario_node_id}.jpg" if (generate_img and scenario_node_id and requests.head(f"{get_http_base_url()}/characters/{character_key}/scenarios/{scenario_node_id}.jpg", timeout=5).status_code == 200) else ""
     if cached_img_url: generate_img = False
     nsfw = data.get("nsfw", False)
@@ -1005,7 +1015,11 @@ async def process_task(task_data, ws, send_status):
             state = get_character_state(character_key)
             intent = {"want_photo": False, "want_voice": False, "is_nsfw": False, "photo_prompt": "", "next_node": ""}
 
-            system_prompt = generate_personality_prompt(character_key, state, mem)
+            if scenario_actor:
+                actor_cfg = {"name": scenario_actor.split("(")[0].strip(), "gender": "male" if any(w in scenario_actor.lower() for w in ("муж", "сосед ", "мужик", "мужчина")) else "female", "personality": scenario_actor}
+                system_prompt = generate_personality_prompt(actor_cfg, state, mem)
+            else:
+                system_prompt = generate_personality_prompt(character_key, state, mem)
             custom_sp = data.get("custom_system_prompt", "").strip()
             if custom_sp:
                 system_prompt = custom_sp
@@ -1013,7 +1027,7 @@ async def process_task(task_data, ws, send_status):
             if scenario_prompt:
                 if "🎭 Начинаем сценарий:" in user_text and chat_history:
                     chat_history = [chat_history[0]]
-                system_prompt += f" АКТИВНЫЙ РОЛЕВОЙ СЦЕНАРИЙ: {scenario_prompt} ПРАВИЛО ИГРЫ: Сразу вживись в роль и говори от первого лица прямо сейчас (словно это происходит в реальности). НИКОГДА не пиши 'Представь, что...' или 'Я бы сказала...' — сразу начни сцену живой репликой!"
+                system_prompt += f"\n\n[ТЕКУЩАЯ СЦЕНА СЦЕНАРИЯ]\n{scenario_prompt}\nСразу вживись в роль от 1-го лица (не пиши 'Представь, что...'). Подсказки sugs пиши СТРОГО от лица игрока/гостя к тебе!"
             if quest_lock_reason: system_prompt += f" ВАЖНО: Собеседник пытается перейти дальше по сюжету, но ему НЕ ХВАТАЕТ показателей ({quest_lock_reason}). Мягко, но твёрдо откажи ему в рамках роли и объясни причину (например, что вы ещё недостаточно доверяете друг другу, мало знакомы или ты сильно устала и хочешь кофе)."
             if quest_lock_reason: intent["next_node"] = ""
             if intent.get("next_node"):
