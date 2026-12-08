@@ -276,16 +276,7 @@ def load_server_memory(character_key):
     return {"user_name": "", "facts": [], "state": {}, "gifts": [], "history": [], "_account": {}}
 
 
-def if user_text.startswith("🎭 Начинаем сценарий:") or data.get("reset_node_progress"):
-                mem["scenario_progress"] = 0
-            prog = int(mem.get("scenario_progress", 0))
-            if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
-                chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
-                raw_s = int(stat_delta.get("mood", 0)) + int(stat_delta.get("trust", 0)) + int(stat_delta.get("intimacy", 0))
-                step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
-                prog = max(0, min(100, prog + step_gain))
-                mem["scenario_progress"] = prog
-            save_server_memory(character_key, mem):
+def save_server_memory(character_key, mem):
     base_url = get_http_base_url()
     try:
         requests.post(f"{base_url}/api/memory/{USER_ID}/{character_key}", json=mem, timeout=10)
@@ -1084,6 +1075,15 @@ async def process_task(task_data, ws, send_status):
             
             chat_history.append({"role": "assistant", "content": bot_text})
             mem["history"] = chat_history
+            if user_text.startswith("🎭 Начинаем сценарий:") or data.get("reset_node_progress"):
+                mem["scenario_progress"] = 0
+            prog = int(mem.get("scenario_progress", 0))
+            if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
+                chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
+                raw_s = int(stat_delta.get("mood", 0)) + int(stat_delta.get("trust", 0)) + int(stat_delta.get("intimacy", 0))
+                step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
+                prog = max(0, min(100, prog + step_gain))
+                mem["scenario_progress"] = prog
             save_server_memory(character_key, mem)
 
     
