@@ -370,7 +370,7 @@ def update_character_state(character_key, sentiment):
     CHARACTER_STATES[character_key] = state
     return state
 
-def generate_personality_prompt(character_key, state, mem=None):
+def generate_personality_prompt(character_key, state, mem=None, is_npc=False):
     character = character_key if isinstance(character_key, dict) else CHARACTERS[character_key]
     
     parts = ["[ФОРМАТ ОТВЕТА]\nПиши ОДИН короткий абзац (2-3 предложения) от 1-го лица, затем с новой строки ||| и одну строку JSON без переносов (после } ничего не пиши). Действия пиши в звёздочках *от первого лица* (*улыбаюсь*)."]
@@ -956,6 +956,7 @@ async def process_task(task_data, ws, send_status):
     quest_lock_reason = data.get("quest_lock_reason", "")
     scenario_node_id = data.get("scenario_node_id", "")
     scenario_actor = data.get("scenario_actor", "").strip()
+    roll_note = data.get("roll_note", "").strip()
     cached_img_url = f"/characters/{character_key}/scenarios/{scenario_node_id}.jpg" if (generate_img and scenario_node_id and requests.head(f"{get_http_base_url()}/characters/{character_key}/scenarios/{scenario_node_id}.jpg", timeout=5).status_code == 200) else ""
     if cached_img_url: generate_img = False
     nsfw = data.get("nsfw", False)
@@ -1008,14 +1009,15 @@ async def process_task(task_data, ws, send_status):
 
             if scenario_actor:
                 actor_cfg = {"name": scenario_actor.split("(")[0].strip(), "gender": "male" if any(w in scenario_actor.lower() for w in ("муж", "сосед ", "мужик", "мужчина")) else "female", "personality": scenario_actor}
-                system_prompt = generate_personality_prompt(actor_cfg, state, mem)
+                system_prompt = generate_personality_prompt(actor_cfg, state, mem, is_npc=True)
             else:
-                system_prompt = generate_personality_prompt(character_key, state, mem)
+                system_prompt = generate_personality_prompt(character_key, state, mem, is_npc=(scenario_node_id in ("escape_win", "quest_fail", "secret_reward")))
             custom_sp = data.get("custom_system_prompt", "").strip()
             if custom_sp:
                 system_prompt = custom_sp
 
-            if scenario_prompt:
+            if scenario_prompt or roll_note:
+                scenario_prompt = f"{scenario_prompt} {roll_note}".strip()
                 if "🎭 Начинаем сценарий:" in user_text and chat_history:
                     chat_history = [chat_history[0]]
                 system_prompt += f"\n\n[ТЕКУЩАЯ СЦЕНА СЦЕНАРИЯ]\n{scenario_prompt}\nСразу вживись в роль от 1-го лица (не пиши 'Представь, что...'). Подсказки sugs пиши СТРОГО от лица игрока/гостя к тебе!"
@@ -1081,7 +1083,11 @@ async def process_task(task_data, ws, send_status):
             if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
                 chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
                 raw_s = int(stat_delta.get("mood", 0)) + int(stat_delta.get("trust", 0)) + int(stat_delta.get("intimacy", 0))
-                step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
+                if scenario_actor:
+                    is_rude = any(w in user_text.lower() for w in ("пошел", "дурак", "идиот", "убью", "удар", "в морду", "хуй", "бля", "пизд", "еба"))
+                    step_gain = (-25 if is_rude else max(35, raw_s * 4 + 35)) + (65 if is_gift_msg else 0) + chat_buff
+                else:
+                    step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
                 prog = max(0, min(100, prog + step_gain))
                 mem["scenario_progress"] = prog
             save_server_memory(character_key, mem)
