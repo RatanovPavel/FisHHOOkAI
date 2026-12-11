@@ -956,6 +956,15 @@ async def process_task(task_data, ws, send_status):
     session_id = f"user_{USER_ID}"
     session_dir = ensure_dir(f"{UPLOADS_DIR}/{session_id}")
     
+    if data.get("preview_only"):
+        pr = data.get("image_prompt", "").strip()
+        out_p = f"{session_dir}/studio_preview_{task_id}.jpg"
+        ok = False
+        if pr:
+            ok = await asyncio.to_thread(generate_photorealistic_image, pr, character_key, data.get("scene", "nature"), out_p, nsfw=False, use_character_face=(not bool(data.get("no_face"))))
+        img_u = f"/uploads/{session_id}/studio_preview_{task_id}.jpg" if ok and os.path.exists(out_p) else ""
+        await send_result(task_id, {"preview_only": True, "image_url": img_u, "bot_text": ""})
+        return
     user_text = data.get("text_message", "")
     generate_img = data.get("generate_image", False)
     image_prompt = data.get("image_prompt", "")
