@@ -837,7 +837,7 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
             solo_tag = "solo, 1girl" if character.get("gender") == "female" else "solo, 1boy"
             full_prompt = f"({action[:110]}:1.3), {solo_tag}, {character.get('face_desc', 'person')[:65]}, anatomically correct{scene_tail}"
         else:
-            full_prompt = f"({action[:180]}:1.2), anatomically correct, masterpiece, high quality{scene_tail}"
+            full_prompt = f"{action[:260]}, masterpiece, high quality"
         print(f"🎨 Промпт картинки: {full_prompt}")
 
 
@@ -962,8 +962,8 @@ async def process_task(task_data, ws, send_status):
         ok = False
         if pr:
             ok = await asyncio.to_thread(generate_photorealistic_image, pr, character_key, data.get("scene", "nature"), out_p, nsfw=False, use_character_face=(not bool(data.get("no_face"))))
-        img_u = f"/uploads/{session_id}/studio_preview_{task_id}.jpg" if ok and os.path.exists(out_p) else ""
-        await send_result(task_id, {"preview_only": True, "image_url": img_u, "bot_text": ""})
+        img_u = ("data:image/jpeg;base64," + base64.b64encode(open(out_p, "rb").read()).decode("utf-8")) if ok and os.path.exists(out_p) else ""
+        await ws.send(json.dumps({"type": "task_result", "task_id": task_id, "success": True, "result": {"preview_only": True, "image_url": img_u, "bot_text": ""}}))
         return
     user_text = data.get("text_message", "")
     generate_img = data.get("generate_image", False)
