@@ -1416,7 +1416,7 @@ async def precache_all_scenarios(only_chars=("realistic_female_20",)):
                     if ck not in CHARACTERS and download_one_character(ck): load_one_character(ck)
                     out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
                     print(f"🎬 Прогрев кэша: {ck} -> {nid}")
-                    if await asyncio.to_thread(generate_photorealistic_image, (node.get("img_prompt") or node["img"]) + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw"), use_character_face=(not bool(node.get("actor")))):
+                    if await asyncio.to_thread(generate_photorealistic_image, (node.get("img_prompt") or node["img"]) + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw"), use_character_face=(not bool(node.get("actor") or node.get("no_face")))):
                         sess.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": base64.b64encode(open(out, "rb").read()).decode("utf-8")}, timeout=25)
                 except Exception as e:
                     print(f"⚠ Пропуск {ck}/{nid}: {e}"); continue
