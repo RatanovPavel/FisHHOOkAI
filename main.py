@@ -962,7 +962,14 @@ async def process_task(task_data, ws, send_status):
         ok = False
         if pr:
             ok = await asyncio.to_thread(generate_photorealistic_image, pr, character_key, data.get("scene", "nature"), out_p, nsfw=False, use_character_face=(not bool(data.get("no_face"))))
-        img_u = ("data:image/jpeg;base64," + base64.b64encode(open(out_p, "rb").read()).decode("utf-8")) if ok and os.path.exists(out_p) else ""
+        img_u = ""
+        if ok and os.path.exists(out_p):
+            try:
+                b64_str = base64.b64encode(open(out_p, "rb").read()).decode("utf-8")
+                requests.post(f"{get_http_base_url()}/api/studio/fishhook/scenario-cache/{character_key}/_preview", json={"image_base64": b64_str}, timeout=15)
+                img_u = f"/characters/{character_key}/scenarios/_preview.jpg"
+            except Exception as _pe:
+                print("Preview upload err:", _pe)
         await ws.send(json.dumps({"type": "task_result", "task_id": task_id, "success": True, "result": {"preview_only": True, "image_url": img_u, "bot_text": ""}}))
         return
     user_text = data.get("text_message", "")
