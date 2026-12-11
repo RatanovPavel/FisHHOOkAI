@@ -655,6 +655,7 @@ def init_models():
         WHISPER_MODEL = None
 
     
+    '''
     # Модель генерации изображений (DreamShaper + FaceID)
     print("\n⏳ Загрузка DreamShaper + FaceID...")
     try:
@@ -669,6 +670,7 @@ def init_models():
     except Exception as e:
         print(f"❌ Ошибка загрузки DreamShaper: {e}")
     # Аниме-модель (Anything V3.1)
+    '''
     print("\n⏳ Загрузка Anything V3.1 (аниме)...")
     try:
         from diffusers import StableDiffusionPipeline
@@ -1396,19 +1398,18 @@ async def worker_loop():
 # ============================================================================
 # 🏁 ЗАПУСК
 # ============================================================================
-async def precache_all_scenarios():
+async def precache_all_scenarios(only_chars=("realistic_female_20",)):
     base = get_http_base_url(); ensure_dir(UPLOADS_DIR); sess = requests.Session()
-    chars = sess.get(f"{base}/api/studio/fishhook/characters", timeout=20).json().get("characters", {})
     scenarios = sess.get(f"{base}/api/memory/scenarios", timeout=20).json().get("scenarios", [])
-    for ck in chars:
+    for ck in only_chars:
         for sc in scenarios:
             for nid, node in sc.get("nodes", {}).items():
                 try:
-                    if not node.get("img") or sess.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=15).status_code == 200: continue
+                    if not (node.get("img_prompt") or node.get("img")) or sess.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=15).status_code == 200: continue
                     if ck not in CHARACTERS and download_one_character(ck): load_one_character(ck)
                     out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
                     print(f"🎬 Прогрев кэша: {ck} -> {nid}")
-                    if await asyncio.to_thread(generate_photorealistic_image, node["img"] + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw")):
+                    if await asyncio.to_thread(generate_photorealistic_image, (node.get("img_prompt") or node["img"]) + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw")):
                         sess.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": base64.b64encode(open(out, "rb").read()).decode("utf-8")}, timeout=25)
                 except Exception as e:
                     print(f"⚠ Пропуск {ck}/{nid}: {e}"); continue
