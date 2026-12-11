@@ -680,6 +680,7 @@ def init_models():
         print("✅ Anything V3.1 загружен в VRAM!")
     except Exception as e:
         print(f"❌ Ошибка загрузки Anything V3.1: {e}")
+    '''
     # Детектор FaceID
     try:
         import insightface
@@ -688,7 +689,6 @@ def init_models():
         print("✅ Детектор FaceID загружен!")
     except Exception as e:
         print(f"⚠ Детектор FaceID не загружен: {e}")
-    '''
 
     gc.collect()
     torch.cuda.empty_cache()
@@ -822,7 +822,7 @@ def get_cached_faceid(character_key):
     FACE_EMBEDS_CACHE[character_key] = [id_embeds]
     return FACE_EMBEDS_CACHE[character_key]
 
-def generate_photorealistic_image(user_prompt, character_key, scene_key, output_path, nsfw=False):
+def generate_photorealistic_image(user_prompt, character_key, scene_key, output_path, nsfw=False, use_character_face=True):
     character = CHARACTERS.get(character_key)
     if not character: return False
     is_anime = character.get("style") == "anime"
@@ -832,9 +832,12 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
         scene = SCENES.get(scene_key, SCENES["nature"])
         subj = "woman" if character.get("gender") == "female" else "man"
         action = (translate_to_english(user_prompt, subj) if has_cyrillic(user_prompt) else user_prompt).strip()[:220]
-        solo_tag = "solo, 1girl" if character.get("gender") == "female" else "solo, 1boy"
         scene_tail = "" if "," in user_prompt else f", {scene['prompt_en']}"
-        full_prompt = f"({action[:110]}:1.3), {solo_tag}, {character.get('face_desc', 'person')[:65]}, anatomically correct{scene_tail}"
+        if use_character_face:
+            solo_tag = "solo, 1girl" if character.get("gender") == "female" else "solo, 1boy"
+            full_prompt = f"({action[:110]}:1.3), {solo_tag}, {character.get('face_desc', 'person')[:65]}, anatomically correct{scene_tail}"
+        else:
+            full_prompt = f"({action[:180]}:1.2), anatomically correct, masterpiece, high quality{scene_tail}"
         print(f"🎨 Промпт картинки: {full_prompt}")
 
 
@@ -842,14 +845,18 @@ def generate_photorealistic_image(user_prompt, character_key, scene_key, output_
 
         if not nsfw and not NSFW_ENABLED: neg += ", nude, naked, nsfw"
         gen = torch.Generator(device="cuda").manual_seed(make_unique_seed(character.get("seed", 42), user_prompt + scene_key))
-        face_data = None if is_anime else get_cached_faceid(character_key)
+        face_data = (get_cached_faceid(character_key) if (not is_anime and use_character_face) else None)
         with torch.inference_mode():
             if not is_anime and face_data is not None:
                 model.set_adapters(["faceid"], adapter_weights=[0.55])
                 model.set_ip_adapter_scale(0.5)
                 img = model(full_prompt, negative_prompt=neg, ip_adapter_image_embeds=face_data, num_inference_steps=30, guidance_scale=7.0, width=576, height=768, generator=gen).images[0]
+            elif not is_anime:
+                if hasattr(model, "set_adapters"): model.set_adapters(["faceid"], adapter_weights=[0.0])
+                if hasattr(model, "set_ip_adapter_scale"): model.set_ip_adapter_scale(0.0)
+                dummy_emb = [torch.zeros((2, 1, 512), device="cuda", dtype=torch.float16)]
+                img = model(full_prompt, negative_prompt=neg, ip_adapter_image_embeds=dummy_emb, num_inference_steps=30, guidance_scale=7.0, width=576, height=768, generator=gen).images[0]
             else:
-                if not is_anime and hasattr(model, "set_adapters"): model.set_adapters(["faceid"], adapter_weights=[0.0])
                 img = model(full_prompt, negative_prompt=neg, num_inference_steps=30, guidance_scale=7.0, width=576, height=768, generator=gen).images[0]
         img.save(output_path, quality=85, optimize=True)
         return True
@@ -1409,7 +1416,7 @@ async def precache_all_scenarios(only_chars=("realistic_female_20",)):
                     if ck not in CHARACTERS and download_one_character(ck): load_one_character(ck)
                     out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
                     print(f"🎬 Прогрев кэша: {ck} -> {nid}")
-                    if await asyncio.to_thread(generate_photorealistic_image, (node.get("img_prompt") or node["img"]) + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw")):
+                    if await asyncio.to_thread(generate_photorealistic_image, (node.get("img_prompt") or node["img"]) + ",", ck, node.get("scene", "nature"), out, nsfw=(node.get("scene") == "nsfw"), use_character_face=(not bool(node.get("actor")))):
                         sess.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": base64.b64encode(open(out, "rb").read()).decode("utf-8")}, timeout=25)
                 except Exception as e:
                     print(f"⚠ Пропуск {ck}/{nid}: {e}"); continue
