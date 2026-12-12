@@ -381,7 +381,9 @@ def generate_personality_prompt(character_key, state, mem=None, is_npc=False):
     user_info = ["[КТО СОБЕСЕДНИК]"]
     if not mem.get("history"):
         user_info.append("Он написал тебе впервые — ты пока ничего о нём не знаешь.")
-    if mem.get("user_name"):
+    if is_npc:
+        user_info.append("Веди диалог строго в рамках текущей ролевой сцены (не спрашивай как его зовут и не переводи тему на знакомство).")
+    elif mem.get("user_name"):
         user_info.append(f"Его зовут {mem['user_name']} (обращайся по имени естественно, раз в 2-3 реплики).")
     else:
         user_info.append("Ты ещё не знаешь его имя: в конце ответа тепло спроси, как его зовут.")
@@ -1107,7 +1109,7 @@ async def process_task(task_data, ws, send_status):
             prog = int(mem.get("scenario_progress", 0))
             if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
                 chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
-                raw_s = int(stat_delta.get("mood", 0)) + int(stat_delta.get("trust", 0)) + int(stat_delta.get("intimacy", 0))
+                raw_s = int(meta.get("dm", 0)) + int(meta.get("dt", 0)) + int(meta.get("di", 0))
                 if scenario_actor:
                     is_rude = any(w in user_text.lower() for w in ("пошел", "дурак", "идиот", "убью", "удар", "в морду", "хуй", "бля", "пизд", "еба"))
                     step_gain = (-25 if is_rude else max(35, raw_s * 4 + 35)) + (65 if is_gift_msg else 0) + chat_buff
@@ -1116,6 +1118,17 @@ async def process_task(task_data, ws, send_status):
                 prog = max(0, min(100, prog + step_gain))
                 mem["scenario_progress"] = prog
             save_server_memory(character_key, mem)
+            quest_info = None
+            if data.get("scenario_is_end") and data.get("scenario_entry") and scenario_node_id in (data.get("scenario_win_nodes") or []):
+                try:
+                    qr = requests.post(f"{get_http_base_url()}/api/memory/{USER_ID}/{character_key}/complete_quest", json={
+                        "entry": data.get("scenario_entry"), "node_id": scenario_node_id,
+                        "win_nodes": data.get("scenario_win_nodes") or [], "reward": int(data.get("scenario_reward", 10))
+                    }, timeout=8)
+                    if qr.status_code == 200:
+                        quest_info = qr.json()
+                except Exception as _qe:
+                    print("Quest complete err:", _qe)
 
     
     except Exception as e:
@@ -1234,6 +1247,15 @@ async def process_task(task_data, ws, send_status):
         elif "вин" in ul: g_bonus = {"mood": 10, "trust": 30, "intimacy": 10, "energy": 0}
         elif "украшен" in ul: g_bonus = {"mood": 15, "trust": 20, "intimacy": 40, "energy": 10}
 
+    from datetime import datetime
+    _sp_name = scenario_actor.split("(")[0].strip() if scenario_actor else ""
+    _cur_prog = int(mem.get("scenario_progress", 0)) if 'mem' in locals() else 0
+    _qi = quest_info if 'quest_info' in locals() else None
+    try:
+        _tr = f"\n{'='*70}\n[{datetime.now().strftime('%H:%M:%S')}] USER={USER_ID} | CHAR={character_key} | NODE={scenario_node_id} | ACTOR={_sp_name or character.get('name', character_key)}\nUSER_MSG: {user_text}\nPROGRESS: {_cur_prog}% (reset={bool(data.get('reset_node_progress'))}) | STAT_DELTA: {meta if 'meta' in locals() else {}}\n--- SYSTEM PROMPT ---\n{system_prompt}\n--- RAW LLM ---\n{raw_llm_out}\n"
+        requests.post(f"{get_http_base_url()}/api/memory/debug_trace", json={"entry": _tr}, timeout=5)
+    except Exception:
+        pass
     result = {
         "type": "task_result",
         "task_id": task_id,
@@ -1244,6 +1266,10 @@ async def process_task(task_data, ws, send_status):
         "suggestions": suggestions,
         "stat_delta": {k: int(meta.get(d, 0)) + g_bonus[k] for k, d in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]} if 'meta' in locals() else None,
         "next_node": intent.get("next_node", ""),
+        "speaker_name": _sp_name,
+        "scenario_progress": _cur_prog,
+        "quest_info": _qi,
+        "completed_quests": (_qi.get("completed_quests") if isinstance(_qi, dict) else None),
         "debug_info": {
             "model": "SAINEMO-reMIX (Local GPU)",
             "system_prompt": system_prompt,
