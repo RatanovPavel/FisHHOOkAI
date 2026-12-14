@@ -276,7 +276,7 @@ def load_server_memory(character_key):
     return {"user_name": "", "facts": [], "state": {}, "gifts": [], "history": [], "_account": {}}
 
 
-def if not data.get('dry_run'): save_server_memory(character_key, mem):
+def save_server_memory(character_key, mem):
     base_url = get_http_base_url()
     try:
         requests.post(f"{base_url}/api/memory/{USER_ID}/{character_key}", json=mem, timeout=10)
