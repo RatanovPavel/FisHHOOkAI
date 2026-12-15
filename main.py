@@ -1034,14 +1034,13 @@ async def process_task(task_data, ws, send_status):
             state = get_character_state(character_key)
             intent = {"want_photo": False, "want_voice": False, "is_nsfw": False, "photo_prompt": "", "next_node": ""}
 
-            if scenario_actor:
-                actor_cfg = {"name": scenario_actor.split("(")[0].strip(), "gender": "male" if any(w in scenario_actor.lower() for w in ("муж", "сосед ", "мужик", "мужчина")) else "female", "personality": scenario_actor}
+            if data.get("compiled_system_prompt"):
+                system_prompt = data["compiled_system_prompt"]
+            elif scenario_actor:
+                actor_cfg = {"name": scenario_actor.split("(")[0].strip(), "gender": "male" if any(w in scenario_actor.lower() for w in ("муж", "сосед ", "мужик", "мужчина", "инспектор", "охранник", "администратор", "капитан")) else "female", "personality": scenario_actor}
                 system_prompt = generate_personality_prompt(actor_cfg, state, mem, is_npc=True)
             else:
                 system_prompt = generate_personality_prompt(character_key, state, mem, is_npc=(scenario_node_id in ("escape_win", "quest_fail", "secret_reward")))
-            custom_sp = data.get("custom_system_prompt", "").strip()
-            if custom_sp:
-                system_prompt = custom_sp
 
             if scenario_prompt or roll_note:
                 scenario_prompt = f"{scenario_prompt} {roll_note}".strip()
@@ -1082,10 +1081,13 @@ async def process_task(task_data, ws, send_status):
                 if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
 
 
-            if chat_history and chat_history[0]["role"] == "system": chat_history[0]["content"] = system_prompt
-            else: chat_history.insert(0, {"role": "system", "content": system_prompt})
-            chat_history.append({"role": "user", "content": user_text})
-            if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
+            if data.get("compiled_messages"):
+                chat_history = data["compiled_messages"]
+            else:
+                if chat_history and chat_history[0]["role"] == "system": chat_history[0]["content"] = system_prompt
+                else: chat_history.insert(0, {"role": "system", "content": system_prompt})
+                chat_history.append({"role": "user", "content": user_text})
+                if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
 
             bot_text, suggestions, meta, raw_llm_out, sent_msgs = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""), scenario_branches)
             for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]:
