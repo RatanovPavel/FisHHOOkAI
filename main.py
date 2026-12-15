@@ -915,7 +915,7 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     msgs = [m.copy() for m in chat_history]
 
     br_txt = f'\nЕсли реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id в JSON, иначе "".' if branches else ""
-    msgs[-1]["content"] += f"\n(Соблюдай [ФОРМАТ ОТВЕТА]: 1 абзац + ||| JSON.{br_txt})"
+    if "(Соблюдай [ФОРМАТ ОТВЕТА]" not in msgs[-1]["content"]: msgs[-1]["content"] += f"\n(Соблюдай [ФОРМАТ ОТВЕТА]: 1 абзац + ||| JSON.{br_txt})"
 
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
