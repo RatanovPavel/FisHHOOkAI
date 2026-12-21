@@ -8,7 +8,6 @@
 - Воркер подключается к серверу через WebSocket
 - Сервер маршрутизирует задачи от браузера к воркеру
 - Воркер отправляет результаты обратно через WebSocket
-
 """
 
 import os
@@ -1035,6 +1034,7 @@ async def process_task(task_data, ws, send_status):
             state = get_character_state(character_key)
             intent = {"want_photo": False, "want_voice": False, "is_nsfw": False, "photo_prompt": "", "next_node": ""}
 
+            has_compiled = bool(data.get("compiled_messages"))
             if data.get("compiled_system_prompt"):
                 system_prompt = data["compiled_system_prompt"]
             elif scenario_actor:
@@ -1043,13 +1043,15 @@ async def process_task(task_data, ws, send_status):
             else:
                 system_prompt = generate_personality_prompt(character_key, state, mem, is_npc=(scenario_node_id in ("escape_win", "quest_fail", "secret_reward")))
 
-            if scenario_prompt or roll_note:
+            if not has_compiled and (scenario_prompt or roll_note):
                 scenario_prompt = f"{scenario_prompt} {roll_note}".strip()
                 if "🎭 Начинаем сценарий:" in user_text and chat_history:
                     chat_history = [chat_history[0]]
                 system_prompt += f"\n\n[ТЕКУЩАЯ СЦЕНА СЦЕНАРИЯ]\n{scenario_prompt}\nСразу вживись в роль от 1-го лица (не пиши 'Представь, что...'). Подсказки sugs пиши СТРОГО от лица игрока/гостя к тебе!"
-            if quest_lock_reason: system_prompt += f" ВАЖНО: Собеседник пытается перейти дальше по сюжету, но ему НЕ ХВАТАЕТ показателей ({quest_lock_reason}). Мягко, но твёрдо откажи ему в рамках роли и объясни причину (например, что вы ещё недостаточно доверяете друг другу, мало знакомы или ты сильно устала и хочешь кофе)."
-            if quest_lock_reason: intent["next_node"] = ""
+            if not has_compiled and quest_lock_reason:
+                system_prompt += f" ВАЖНО: Собеседник пытается перейти дальше по сюжету, но ему НЕ ХВАТАЕТ показателей ({quest_lock_reason}). Мягко, но твёрдо откажи ему в рамках роли и объясни причину."
+            if quest_lock_reason:
+                intent["next_node"] = ""
             if intent.get("next_node"):
                 matched_b = next((b for b in scenario_branches if b.get("next") == intent["next_node"]), {})
                 node_img = matched_b.get("img", "")
@@ -1082,13 +1084,18 @@ async def process_task(task_data, ws, send_status):
                 if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
 
 
-            if data.get("compiled_messages"):
-                chat_history = data["compiled_messages"]
+            if has_compiled:
+                chat_history = [m.copy() for m in data["compiled_messages"]]
+                if chat_history and chat_history[0]["role"] == "system":
+                    chat_history[0]["content"] = system_prompt
             else:
-                if chat_history and chat_history[0]["role"] == "system": chat_history[0]["content"] = system_prompt
-                else: chat_history.insert(0, {"role": "system", "content": system_prompt})
+                if chat_history and chat_history[0]["role"] == "system":
+                    chat_history[0]["content"] = system_prompt
+                else:
+                    chat_history.insert(0, {"role": "system", "content": system_prompt})
                 chat_history.append({"role": "user", "content": user_text})
-                if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
+                if len(chat_history) > 17:
+                    chat_history = [chat_history[0]] + chat_history[-16:]
 
             bot_text, suggestions, meta, raw_llm_out, sent_msgs = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""), scenario_branches)
             for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]:
@@ -1109,29 +1116,37 @@ async def process_task(task_data, ws, send_status):
             mem["history"] = chat_history
             if user_text.startswith("🎭 Начинаем сценарий:") or data.get("reset_node_progress"):
                 mem["scenario_progress"] = 0
-            prog = int(mem.get("scenario_progress", 0))
+            prog = int(data["scenario_progress"]) if data.get("scenario_progress") is not None else int(mem.get("scenario_progress", 0))
             if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
+                gift_prog = 65 if is_gift_msg else 0
                 chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
-                raw_s = int(meta.get("dm", 0)) + int(meta.get("dt", 0)) + int(meta.get("di", 0))
-                if scenario_actor:
-                    is_rude = any(w in user_text.lower() for w in ("пошел", "дурак", "идиот", "убью", "удар", "в морду", "хуй", "бля", "пизд", "еба"))
-                    step_gain = (-25 if is_rude else max(35, raw_s * 4 + 35)) + (65 if is_gift_msg else 0) + chat_buff
-                else:
-                    step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
+                raw_sum = int(meta.get("dm", 0)) + int(meta.get("dt", 0)) + int(meta.get("di", 0))
+                step_gain = (raw_sum * 4 if raw_sum > 0 else raw_sum * 3) + gift_prog + chat_buff
                 prog = max(0, min(100, prog + step_gain))
                 mem["scenario_progress"] = prog
-            if not data.get('dry_run'): save_server_memory(character_key, mem)
+            if not data.get("dry_run"):
+                save_server_memory(character_key, mem)
             quest_info = None
-            if data.get("scenario_is_end") and data.get("scenario_entry") and scenario_node_id in (data.get("scenario_win_nodes") or []):
+            q_entry = data.get("scenario_entry", "")
+            q_wins = data.get("scenario_win_nodes") or []
+            if scenario_node_id and q_entry and scenario_node_id in q_wins:
                 try:
-                    qr = requests.post(f"{get_http_base_url()}/api/memory/{USER_ID}/{character_key}/complete_quest", json={
-                        "entry": data.get("scenario_entry"), "node_id": scenario_node_id,
-                        "win_nodes": data.get("scenario_win_nodes") or [], "reward": int(data.get("scenario_reward", 10))
-                    }, timeout=8)
+                    qr = requests.post(
+                        f"{get_http_base_url()}/api/memory/{USER_ID}/{character_key}/quest_progress",
+                        json={
+                            "entry": q_entry,
+                            "node_id": scenario_node_id,
+                            "win_nodes": q_wins,
+                            "reward": int(data.get("scenario_reward", 10)),
+                        },
+                        timeout=8,
+                    )
                     if qr.status_code == 200:
                         quest_info = qr.json()
+                        if quest_info.get("status") == "ok":
+                            mem["completed_quests"] = quest_info.get("completed_quests", [])
                 except Exception as _qe:
-                    print("Quest complete err:", _qe)
+                    print("Quest progress err:", _qe)
 
     
     except Exception as e:
