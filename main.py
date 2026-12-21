@@ -915,7 +915,8 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     msgs = [m.copy() for m in chat_history]
 
     br_txt = f'\nЕсли реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id в JSON, иначе "".' if branches else ""
-    if "(Соблюдай [ФОРМАТ ОТВЕТА]" not in msgs[-1]["content"]: msgs[-1]["content"] += f"\n(Соблюдай [ФОРМАТ ОТВЕТА]: 1 абзац + ||| JSON.{br_txt})"
+    if br_txt:
+        msgs[-1]["content"] += f"\n({br_txt.strip()})"
 
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
@@ -1112,8 +1113,6 @@ async def process_task(task_data, ws, send_status):
             if meta.get("voice"): want_voice = True
 
             
-            chat_history.append({"role": "assistant", "content": bot_text})
-            mem["history"] = chat_history
             if user_text.startswith("🎭 Начинаем сценарий:") or data.get("reset_node_progress"):
                 mem["scenario_progress"] = 0
             prog = int(data["scenario_progress"]) if data.get("scenario_progress") is not None else int(mem.get("scenario_progress", 0))
@@ -1269,16 +1268,12 @@ async def process_task(task_data, ws, send_status):
     _sp_name = scenario_actor.split("(")[0].strip() if scenario_actor else ""
     _cur_prog = int(mem.get("scenario_progress", 0)) if 'mem' in locals() else 0
     _qi = quest_info if 'quest_info' in locals() else None
-    try:
-        _tr = f"\n{'='*70}\n[{datetime.now().strftime('%H:%M:%S')}] USER={USER_ID} | CHAR={character_key} | NODE={scenario_node_id} | ACTOR={_sp_name or character.get('name', character_key)}\nUSER_MSG: {user_text}\nPROGRESS: {_cur_prog}% (reset={bool(data.get('reset_node_progress'))}) | STAT_DELTA: {meta if 'meta' in locals() else {}}\n--- SYSTEM PROMPT ---\n{system_prompt}\n--- RAW LLM ---\n{raw_llm_out}\n"
-        requests.post(f"{get_http_base_url()}/api/memory/debug_trace", json={"entry": _tr}, timeout=5)
-    except Exception:
-        pass
     result = {
         "type": "task_result",
         "task_id": task_id,
         "user_text": user_text,
         "bot_text": bot_text,
+        "raw_llm": (raw_llm_out if "raw_llm_out" in locals() else bot_text),
         "audio_url": None,
         "image_url": None,
         "suggestions": suggestions,
