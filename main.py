@@ -247,7 +247,7 @@ def translate_to_english(russian_text, subject="woman"):
         msgs = [{"role": "system", "content": f"Convert Russian action prompt for a {subject} into detailed English Stable Diffusion tags (10-18 words) describing exact body pose, hands, and objects. Always use '{subject}', never use opposite gender. Output ONLY English tags."}, {"role": "user", "content": russian_text}]
         prompt = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inputs = VOICE_TOKENIZER(prompt, return_tensors="pt").to("cuda")
-        with torch.no_grad(): outputs = VOICE_MODEL.generate(**inputs, max_new_tokens=450, do_sample=False)
+        with torch.no_grad(): outputs = VOICE_MODEL.generate(**inputs, max_new_tokens=30, do_sample=False)
 
         translation = VOICE_TOKENIZER.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
         translation = re.sub(r'^["\']|["\']$', '', translation).split('\n')[0].strip()
@@ -884,7 +884,7 @@ def classify_user_intent(user_text, branches=None, last_photo="", loc=""):
         msgs = [{"role": "system", "content": sys_p}, {"role": "user", "content": user_text}]
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=450, do_sample=False)
+        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=160, do_sample=False)
         raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
         m = re.search(r'\{.*?\}', raw, re.S)
         if m: default.update(json.loads(m.group(0)))
@@ -899,7 +899,7 @@ def generate_suggestions(character, user_text, bot_text):
         msgs = [{"role": "system", "content": f"Придумай 2 РАЗНЫЕ короткие реплики (по 3-5 слов, каждая с новой строки) от лица пользователя для развития диалога. НЕ повторяй вопрос: '{user_text[:40]}'."}, {"role": "user", "content": f"{character['name']}: {bot_text}"}]
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=450, temperature=0.85, do_sample=True)
+        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=45, temperature=0.85, do_sample=True)
         raw = re.sub(r'["\'\d.)\-•一-鿿！？，。]+', '', VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True))
         lines = [f"💬 {l.strip()[:42]}" for l in raw.split("\n") if len(l.strip()) > 3][:2]
         return (lines if lines else ["💬 А что тебе ещё нравится?"]) + base
@@ -915,12 +915,11 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
     msgs = [m.copy() for m in chat_history]
 
     br_txt = f'\nЕсли реплика собеседника подходит под одну из веток {json.dumps(branches, ensure_ascii=False)}, укажи её "next" id в JSON, иначе "".' if branches else ""
-    if br_txt:
-        msgs[-1]["content"] += f"\n({br_txt.strip()})"
+    msgs[-1]["content"] += f"\n(Соблюдай [ФОРМАТ ОТВЕТА]: 1 абзац + ||| JSON.{br_txt})"
 
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=450, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
+    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=240, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
 
     raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True).strip()
     parts = raw.split("|||")
@@ -1037,24 +1036,22 @@ async def process_task(task_data, ws, send_status):
             state = get_character_state(character_key)
             intent = {"want_photo": False, "want_voice": False, "is_nsfw": False, "photo_prompt": "", "next_node": ""}
 
-            has_compiled = bool(data.get("compiled_messages"))
-            if data.get("compiled_system_prompt"):
-                system_prompt = data["compiled_system_prompt"]
-            elif scenario_actor:
-                actor_cfg = {"name": scenario_actor.split("(")[0].strip(), "gender": "male" if any(w in scenario_actor.lower() for w in ("муж", "сосед ", "мужик", "мужчина", "инспектор", "охранник", "администратор", "капитан")) else "female", "personality": scenario_actor}
+            if scenario_actor:
+                actor_cfg = {"name": scenario_actor.split("(")[0].strip(), "gender": "male" if any(w in scenario_actor.lower() for w in ("муж", "сосед ", "мужик", "мужчина")) else "female", "personality": scenario_actor}
                 system_prompt = generate_personality_prompt(actor_cfg, state, mem, is_npc=True)
             else:
                 system_prompt = generate_personality_prompt(character_key, state, mem, is_npc=(scenario_node_id in ("escape_win", "quest_fail", "secret_reward")))
+            custom_sp = data.get("custom_system_prompt", "").strip()
+            if custom_sp:
+                system_prompt = custom_sp
 
-            if not has_compiled and (scenario_prompt or roll_note):
+            if scenario_prompt or roll_note:
                 scenario_prompt = f"{scenario_prompt} {roll_note}".strip()
                 if "🎭 Начинаем сценарий:" in user_text and chat_history:
                     chat_history = [chat_history[0]]
                 system_prompt += f"\n\n[ТЕКУЩАЯ СЦЕНА СЦЕНАРИЯ]\n{scenario_prompt}\nСразу вживись в роль от 1-го лица (не пиши 'Представь, что...'). Подсказки sugs пиши СТРОГО от лица игрока/гостя к тебе!"
-            if not has_compiled and quest_lock_reason:
-                system_prompt += f" ВАЖНО: Собеседник пытается перейти дальше по сюжету, но ему НЕ ХВАТАЕТ показателей ({quest_lock_reason}). Мягко, но твёрдо откажи ему в рамках роли и объясни причину."
-            if quest_lock_reason:
-                intent["next_node"] = ""
+            if quest_lock_reason: system_prompt += f" ВАЖНО: Собеседник пытается перейти дальше по сюжету, но ему НЕ ХВАТАЕТ показателей ({quest_lock_reason}). Мягко, но твёрдо откажи ему в рамках роли и объясни причину (например, что вы ещё недостаточно доверяете друг другу, мало знакомы или ты сильно устала и хочешь кофе)."
+            if quest_lock_reason: intent["next_node"] = ""
             if intent.get("next_node"):
                 matched_b = next((b for b in scenario_branches if b.get("next") == intent["next_node"]), {})
                 node_img = matched_b.get("img", "")
@@ -1087,18 +1084,10 @@ async def process_task(task_data, ws, send_status):
                 if intent.get("is_nsfw") and is_prem: nsfw, scene_key = True, "nsfw"
 
 
-            if has_compiled:
-                chat_history = [m.copy() for m in data["compiled_messages"]]
-                if chat_history and chat_history[0]["role"] == "system":
-                    chat_history[0]["content"] = system_prompt
-            else:
-                if chat_history and chat_history[0]["role"] == "system":
-                    chat_history[0]["content"] = system_prompt
-                else:
-                    chat_history.insert(0, {"role": "system", "content": system_prompt})
-                chat_history.append({"role": "user", "content": user_text})
-                if len(chat_history) > 17:
-                    chat_history = [chat_history[0]] + chat_history[-16:]
+            if chat_history and chat_history[0]["role"] == "system": chat_history[0]["content"] = system_prompt
+            else: chat_history.insert(0, {"role": "system", "content": system_prompt})
+            chat_history.append({"role": "user", "content": user_text})
+            if len(chat_history) > 17: chat_history = [chat_history[0]] + chat_history[-16:]
 
             bot_text, suggestions, meta, raw_llm_out, sent_msgs = await asyncio.to_thread(generate_reply_and_suggestions, chat_history, mem.get("user_name", ""), scenario_branches)
             for sk, dk in [("mood", "dm"), ("trust", "dt"), ("intimacy", "di"), ("energy", "de")]:
@@ -1115,39 +1104,33 @@ async def process_task(task_data, ws, send_status):
             if meta.get("voice"): want_voice = True
 
             
+            chat_history.append({"role": "assistant", "content": bot_text})
+            mem["history"] = chat_history
             if user_text.startswith("🎭 Начинаем сценарий:") or data.get("reset_node_progress"):
                 mem["scenario_progress"] = 0
-            prog = int(data["scenario_progress"]) if data.get("scenario_progress") is not None else int(mem.get("scenario_progress", 0))
+            prog = int(mem.get("scenario_progress", 0))
             if scenario_node_id and not user_text.startswith("🎭 Начинаем сценарий:") and not data.get("reset_node_progress"):
-                gift_prog = 65 if is_gift_msg else 0
                 chat_buff = int((state.get("trust", 0) + state.get("intimacy", 0)) // 20)
-                raw_sum = int(meta.get("dm", 0)) + int(meta.get("dt", 0)) + int(meta.get("di", 0))
-                step_gain = (raw_sum * 4 if raw_sum > 0 else raw_sum * 3) + gift_prog + chat_buff
+                raw_s = int(meta.get("dm", 0)) + int(meta.get("dt", 0)) + int(meta.get("di", 0))
+                if scenario_actor:
+                    is_rude = any(w in user_text.lower() for w in ("пошел", "дурак", "идиот", "убью", "удар", "в морду", "хуй", "бля", "пизд", "еба"))
+                    step_gain = (-25 if is_rude else max(35, raw_s * 4 + 35)) + (65 if is_gift_msg else 0) + chat_buff
+                else:
+                    step_gain = (raw_s * 4 if raw_s > 0 else raw_s * 3) + (65 if is_gift_msg else 0) + chat_buff
                 prog = max(0, min(100, prog + step_gain))
                 mem["scenario_progress"] = prog
-            if not data.get("dry_run"):
-                save_server_memory(character_key, mem)
+            if not data.get('dry_run'): save_server_memory(character_key, mem)
             quest_info = None
-            q_entry = data.get("scenario_entry", "")
-            q_wins = data.get("scenario_win_nodes") or []
-            if scenario_node_id and q_entry and scenario_node_id in q_wins:
+            if data.get("scenario_is_end") and data.get("scenario_entry") and scenario_node_id in (data.get("scenario_win_nodes") or []):
                 try:
-                    qr = requests.post(
-                        f"{get_http_base_url()}/api/memory/{USER_ID}/{character_key}/quest_progress",
-                        json={
-                            "entry": q_entry,
-                            "node_id": scenario_node_id,
-                            "win_nodes": q_wins,
-                            "reward": int(data.get("scenario_reward", 10)),
-                        },
-                        timeout=8,
-                    )
+                    qr = requests.post(f"{get_http_base_url()}/api/memory/{USER_ID}/{character_key}/complete_quest", json={
+                        "entry": data.get("scenario_entry"), "node_id": scenario_node_id,
+                        "win_nodes": data.get("scenario_win_nodes") or [], "reward": int(data.get("scenario_reward", 10))
+                    }, timeout=8)
                     if qr.status_code == 200:
                         quest_info = qr.json()
-                        if quest_info.get("status") == "ok":
-                            mem["completed_quests"] = quest_info.get("completed_quests", [])
                 except Exception as _qe:
-                    print("Quest progress err:", _qe)
+                    print("Quest complete err:", _qe)
 
     
     except Exception as e:
@@ -1270,12 +1253,16 @@ async def process_task(task_data, ws, send_status):
     _sp_name = scenario_actor.split("(")[0].strip() if scenario_actor else ""
     _cur_prog = int(mem.get("scenario_progress", 0)) if 'mem' in locals() else 0
     _qi = quest_info if 'quest_info' in locals() else None
+    try:
+        _tr = f"\n{'='*70}\n[{datetime.now().strftime('%H:%M:%S')}] USER={USER_ID} | CHAR={character_key} | NODE={scenario_node_id} | ACTOR={_sp_name or character.get('name', character_key)}\nUSER_MSG: {user_text}\nPROGRESS: {_cur_prog}% (reset={bool(data.get('reset_node_progress'))}) | STAT_DELTA: {meta if 'meta' in locals() else {}}\n--- SYSTEM PROMPT ---\n{system_prompt}\n--- RAW LLM ---\n{raw_llm_out}\n"
+        requests.post(f"{get_http_base_url()}/api/memory/debug_trace", json={"entry": _tr}, timeout=5)
+    except Exception:
+        pass
     result = {
         "type": "task_result",
         "task_id": task_id,
         "user_text": user_text,
         "bot_text": bot_text,
-        "raw_llm": (raw_llm_out if "raw_llm_out" in locals() else bot_text),
         "audio_url": None,
         "image_url": None,
         "suggestions": suggestions,
@@ -1365,7 +1352,7 @@ async def worker_loop():
     
     ws_url = f"{SERVER_URL}/ws/worker/{USER_ID}"
     
-    #await precache_all_scenarios()
+    await precache_all_emotions(limit_chars=20)
     
     # Цикл переподключения
     while True:
@@ -1490,38 +1477,53 @@ if __name__ == "__main__":
         import traceback
         traceback.print_exc()
 
-# --- Прогрев кэша картинок (по умолчанию 20 активных; False = все 100) ---
-WARMUP_ONLY_ENABLED = True
+# ============================================================================
+# 😊 АВТОГЕНЕРАЦИЯ 6 ПОРТРЕТНЫХ ЭМОЦИЙ С РАЗМЫТЫМ ФОНОМ (BOKEH)
+# ============================================================================
+EMOTION_PROMPTS = {
+    "neutral":  "close-up headshot portrait, looking at camera, calm gentle expression, soft natural smile, shallow depth of field, blurred bokeh background, 85mm lens,",
+    "smile":    "close-up headshot portrait, looking at camera, warm happy sincere smile, sparkling eyes, shallow depth of field, soft creamy bokeh background, 85mm lens,",
+    "laugh":    "close-up headshot portrait, looking at camera, joyful laughing expression, crinkled eyes, bright genuine laugh, shallow depth of field, blurred bokeh background,",
+    "flirt":    "close-up headshot portrait, looking at camera, playful flirty smirk, seductive gaze, slightly parted lips, shallow depth of field, soft warm bokeh background,",
+    "surprise": "close-up headshot portrait, looking at camera, wide surprised eyes, raised eyebrows, cute shocked expression, shallow depth of field, blurred bokeh background,",
+    "angry":    "close-up headshot portrait, looking at camera, annoyed frowning expression, narrowed eyes, slight pout, dramatic lighting, shallow depth of field, blurred bokeh background,",
+}
 
-def get_warmup_character_keys(only_enabled=None):
-    flag = WARMUP_ONLY_ENABLED if only_enabled is None else bool(only_enabled)
-    params = {} if flag else {'include_disabled': '1'}
+async def precache_all_emotions(only_chars=None, limit_chars=20):
     base = get_http_base_url()
-    for ep in ('/api/studio/fishhook/characters', '/fishhook/characters', '/api/characters', '/api/memory/characters', '/characters'):
-        try:
-            r = requests.get(f'{base}{ep}', params=params, timeout=10)
-            if r.status_code != 200:
-                continue
-            payload = r.json()
-            items = payload.get('characters', payload) if isinstance(payload, dict) else payload
-            if isinstance(items, dict):
-                return [
-                    k for k, v in items.items()
-                    if (not flag) or (not isinstance(v, dict)) or v.get('enabled', True) is not False
-                ]
-            if isinstance(items, list):
-                out = []
-                for it in items:
-                    if isinstance(it, str):
-                        out.append(it)
-                    elif isinstance(it, dict):
-                        if flag and it.get('enabled', True) is False:
-                            continue
-                        k = it.get('key') or it.get('id') or it.get('character_key')
-                        if k:
-                            out.append(k)
-                if out:
-                    return out
-        except Exception:
-            pass
-    return []
+    ensure_dir(UPLOADS_DIR)
+    sess = requests.Session()
+    if only_chars:
+        target_keys = list(only_chars)
+    else:
+        resp = sess.get(f"{base}/api/studio/fishhook/characters", timeout=20).json()
+        raw_list = resp if isinstance(resp, list) else resp.get("characters", [])
+        target_keys = [
+            c["key"] for c in raw_list
+            if isinstance(c, dict) and c.get("enabled", True) and not str(c.get("key", "")).startswith("trainer_")
+        ][:limit_chars]
+
+    print(f"🎭 Проверка/генерация эмоций для ({len(target_keys)}): {target_keys}")
+    for ck in target_keys:
+        if ck not in CHARACTERS and download_one_character(ck):
+            load_one_character(ck)
+        if ck not in CHARACTERS:
+            continue
+        for emo_key, emo_prompt in EMOTION_PROMPTS.items():
+            nid = f"emo_{emo_key}"
+            try:
+                if sess.head(f"{base}/characters/{ck}/scenarios/{nid}.jpg", timeout=10).status_code == 200:
+                    continue
+                out = f"{UPLOADS_DIR}/cache_{ck}_{nid}.jpg"
+                print(f"  🎨 Генерирую: {ck} -> {nid}...")
+                ok = await asyncio.to_thread(
+                    generate_photorealistic_image, emo_prompt, ck, "pastel", out, nsfw=False, use_character_face=True
+                )
+                if ok and os.path.exists(out):
+                    b64 = base64.b64encode(open(out, "rb").read()).decode("utf-8")
+                    r = sess.post(f"{base}/api/studio/fishhook/scenario-cache/{ck}/{nid}", json={"image_base64": b64}, timeout=25)
+                    print(f"  ✅ Загружено {ck}/{nid}.jpg (HTTP {r.status_code})")
+                    os.remove(out)
+            except Exception as e:
+                print(f"  ❌ Ошибка {ck}/{nid}: {e}")
+    print("🏁 Генерация эмоций завершена!")
