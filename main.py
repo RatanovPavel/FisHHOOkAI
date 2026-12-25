@@ -247,7 +247,7 @@ def translate_to_english(russian_text, subject="woman"):
         msgs = [{"role": "system", "content": f"Convert Russian action prompt for a {subject} into detailed English Stable Diffusion tags (10-18 words) describing exact body pose, hands, and objects. Always use '{subject}', never use opposite gender. Output ONLY English tags."}, {"role": "user", "content": russian_text}]
         prompt = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inputs = VOICE_TOKENIZER(prompt, return_tensors="pt").to("cuda")
-        with torch.no_grad(): outputs = VOICE_MODEL.generate(**inputs, max_new_tokens=30, do_sample=False)
+        with torch.no_grad(): outputs = VOICE_MODEL.generate(**inputs, max_new_tokens=450, do_sample=False)
 
         translation = VOICE_TOKENIZER.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
         translation = re.sub(r'^["\']|["\']$', '', translation).split('\n')[0].strip()
@@ -884,7 +884,7 @@ def classify_user_intent(user_text, branches=None, last_photo="", loc=""):
         msgs = [{"role": "system", "content": sys_p}, {"role": "user", "content": user_text}]
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=160, do_sample=False)
+        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=450, do_sample=False)
         raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True)
         m = re.search(r'\{.*?\}', raw, re.S)
         if m: default.update(json.loads(m.group(0)))
@@ -899,7 +899,7 @@ def generate_suggestions(character, user_text, bot_text):
         msgs = [{"role": "system", "content": f"Придумай 2 РАЗНЫЕ короткие реплики (по 3-5 слов, каждая с новой строки) от лица пользователя для развития диалога. НЕ повторяй вопрос: '{user_text[:40]}'."}, {"role": "user", "content": f"{character['name']}: {bot_text}"}]
         p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=45, temperature=0.85, do_sample=True)
+        with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=450, temperature=0.85, do_sample=True)
         raw = re.sub(r'["\'\d.)\-•一-鿿！？，。]+', '', VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True))
         lines = [f"💬 {l.strip()[:42]}" for l in raw.split("\n") if len(l.strip()) > 3][:2]
         return (lines if lines else ["💬 А что тебе ещё нравится?"]) + base
@@ -920,7 +920,7 @@ def generate_reply_and_suggestions(chat_history, user_name="", branches=None):
 
     p = VOICE_TOKENIZER.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     inp = VOICE_TOKENIZER(p, return_tensors="pt").to("cuda")
-    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=240, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
+    with torch.no_grad(): out = VOICE_MODEL.generate(**inp, max_new_tokens=450, temperature=0.72, do_sample=True, top_p=0.9, repetition_penalty=1.07)
 
     raw = VOICE_TOKENIZER.decode(out[0][inp.input_ids.shape[1]:], skip_special_tokens=True).strip()
     parts = raw.split("|||")
@@ -947,6 +947,8 @@ async def process_task(task_data, ws, send_status):
         if download_one_character(character_key):
             character = load_one_character(character_key)
 
+    if not character and str(character_key).startswith("trainer_"):
+        character = {"key": character_key, "name": "Сценарий", "persona": "", "voice_path": ""}
     if not character:
         await send_status(task_id, "error", f"Персонаж {character_key} не найден")
         return
@@ -1487,3 +1489,39 @@ if __name__ == "__main__":
         print(f"\n\n❌ Критическая ошибка: {e}")
         import traceback
         traceback.print_exc()
+
+# --- Прогрев кэша картинок (по умолчанию 20 активных; False = все 100) ---
+WARMUP_ONLY_ENABLED = True
+
+def get_warmup_character_keys(only_enabled=None):
+    flag = WARMUP_ONLY_ENABLED if only_enabled is None else bool(only_enabled)
+    params = {} if flag else {'include_disabled': '1'}
+    base = get_http_base_url()
+    for ep in ('/api/studio/fishhook/characters', '/fishhook/characters', '/api/characters', '/api/memory/characters', '/characters'):
+        try:
+            r = requests.get(f'{base}{ep}', params=params, timeout=10)
+            if r.status_code != 200:
+                continue
+            payload = r.json()
+            items = payload.get('characters', payload) if isinstance(payload, dict) else payload
+            if isinstance(items, dict):
+                return [
+                    k for k, v in items.items()
+                    if (not flag) or (not isinstance(v, dict)) or v.get('enabled', True) is not False
+                ]
+            if isinstance(items, list):
+                out = []
+                for it in items:
+                    if isinstance(it, str):
+                        out.append(it)
+                    elif isinstance(it, dict):
+                        if flag and it.get('enabled', True) is False:
+                            continue
+                        k = it.get('key') or it.get('id') or it.get('character_key')
+                        if k:
+                            out.append(k)
+                if out:
+                    return out
+        except Exception:
+            pass
+    return []
