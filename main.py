@@ -1497,11 +1497,23 @@ async def precache_all_emotions(only_chars=None, limit_chars=20):
         target_keys = list(only_chars)
     else:
         resp = sess.get(f"{base}/api/studio/fishhook/characters", timeout=20).json()
-        raw_list = resp if isinstance(resp, list) else resp.get("characters", [])
-        target_keys = [
-            c["key"] for c in raw_list
-            if isinstance(c, dict) and c.get("enabled", True) and not str(c.get("key", "")).startswith("trainer_")
-        ][:limit_chars]
+        raw_chars = resp.get("characters", resp) if isinstance(resp, dict) else resp
+        items = []
+        if isinstance(raw_chars, dict):
+            for k, v in raw_chars.items():
+                if isinstance(v, dict):
+                    d = dict(v)
+                    d.setdefault("key", k)
+                    items.append(d)
+        elif isinstance(raw_chars, list):
+            items = [c for c in raw_chars if isinstance(c, dict)]
+        priority = ["realistic_female_20", "realistic_female_14", "realistic_female_9"]
+        found = [
+            str(c.get("key") or c.get("id") or "") for c in items
+            if c.get("enabled", True) and not str(c.get("key") or c.get("id") or "").startswith("trainer_")
+        ]
+        found = [k for k in found if k]
+        target_keys = list(dict.fromkeys(priority + found))[:limit_chars]
 
     print(f"🎭 Проверка/генерация эмоций для ({len(target_keys)}): {target_keys}")
     for ck in target_keys:
